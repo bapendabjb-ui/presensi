@@ -219,9 +219,8 @@ nomor telepon yang sama tidak tercatat ganda, dan jawaban pertamanya tidak terti
 Di jendela **QR** event, salin tautan pendaftaran, buat tautan pendeknya di bit.ly atau
 s.id, lalu tempel ke kolom **Tautan pendek**. Saat disimpan, server memeriksa bahwa tautan
 itu memang mengarah ke pendaftaran event ini (salah tempel ditolak). Sejak itu QR di jendela
-dan di poster berisi tautan pendek, dan kotak "Atau buka tautan ini" di dasar poster
-menampilkan tautan pendek itu. Tanpa tautan pendek, kotak itu berisi tautan pendaftaran
-lengkap. Tautan panjang tetap berlaku.
+dan di poster berisi tautan pendek, dan tautan itu tampil di bawah QR poster. Tanpa tautan
+pendek, poster hanya berisi QR (tanpa tautan). Tautan panjang tetap berlaku.
 
 Setelah dipindai, browser tetap berakhir di alamat aslinya — layanan pemendek hanya
 meneruskan. Untuk alamat resmi di browser, pakai subdomain `.go.id` (lihat panduan server).
