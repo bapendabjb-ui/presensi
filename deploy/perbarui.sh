@@ -2,7 +2,7 @@
 #
 # Perbarui Presensi di server kantor ke versi terbaru dari GitHub.
 #
-#   cd /www/wwwroot/presensi && bash deploy/perbarui.sh
+#   cd /www/wwwroot/36.91.46.42/presensi && bash deploy/perbarui.sh
 #
 # Urutannya: amankan suntingan langsung -> ambil kode -> install -> build -> reload.
 # Berhenti di langkah pertama yang gagal; aplikasi lama tetap berjalan sampai

@@ -99,7 +99,7 @@ EPBB: `http://36.91.46.42/presensi`. Satu perintah di Terminal aaPanel menyiapka
 database, build, dan PM2:
 
 ```bash
-cd /www/wwwroot && { [ -d presensi ] || git clone https://github.com/bapendabjb-ui/presensi.git presensi; } && cd presensi && git pull --ff-only && bash deploy/pasang.sh
+cd /www/wwwroot/36.91.46.42 && { [ -d presensi/.git ] || git clone https://github.com/bapendabjb-ui/presensi.git presensi; } && cd presensi && git pull --ff-only && bash deploy/pasang.sh
 ```
 
 Setelah itu, satu blok Nginx perlu ditambahkan. Panduan lengkap, termasuk batasan kamera di

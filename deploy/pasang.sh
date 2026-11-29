@@ -3,7 +3,7 @@
 # Pasang Presensi di server kantor dari nol, di alamat http://<ip-server>/presensi
 # (berdampingan dengan /sip dan /epbb). Panduan lengkap: docs/deploy-server-kantor.md
 #
-#   cd /www/wwwroot/presensi && bash deploy/pasang.sh
+#   cd /www/wwwroot/36.91.46.42/presensi && bash deploy/pasang.sh
 #
 # Yang dikerjakan:
 #   1. membuat .env: password admin & SESSION_SECRET dibuat acak, port kosong

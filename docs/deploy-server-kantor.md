@@ -16,18 +16,22 @@ Alamat ini berdampingan dengan `/sip` dan `/epbb`. Ikuti urutannya dan jangan lo
 |                 | Nilai                                                                 |
 | --------------- | --------------------------------------------------------------------- |
 | Alamat          | `http://36.91.46.42/presensi`                                         |
-| Folder aplikasi | `/www/wwwroot/presensi`, **di luar** folder situs `36.91.46.42`       |
+| Folder aplikasi | `/www/wwwroot/36.91.46.42/presensi`, berdampingan dengan folder SIP   |
 | Proses          | PM2, nama `presensi`, mendengarkan `127.0.0.1:4100` *(port dipilih otomatis)* |
 | Database        | MariaDB aaPanel, database & user `presensi`                           |
-| Penghubung      | Blok `location /presensi/` di konfigurasi Nginx situs `36.91.46.42`   |
+| Penghubung      | Blok `location ^~ /presensi/` di konfigurasi Nginx situs `36.91.46.42` |
 
-Kenapa foldernya **tidak** di `/www/wwwroot/36.91.46.42/presensi` seperti SIP? SIP adalah PHP,
-jadi berkasnya memang harus ada di folder situs. Presensi adalah Node.js yang berjalan sebagai
-proses sendiri, dan foldernya berisi `.env` (password admin & database). Bila ditaruh di folder
-situs, `.env` itu bisa terunduh siapa saja yang menebak alamatnya.
+Berbeda dengan SIP (PHP), Presensi adalah Node.js yang berjalan sebagai proses sendiri, dan
+foldernya berisi `.env` (password admin & database). Folder itu tetap aman berada di dalam
+folder situs karena:
 
-Folder kosong `/www/wwwroot/36.91.46.42/presensi` yang mungkin sudah Anda buat **tidak dipakai**.
-Hapus saja, asalkan memang kosong.
+- blok Nginx di Langkah 3 meneruskan **semua** alamat `/presensi/…` ke aplikasi, sehingga Nginx
+  tidak pernah menyajikan berkas dari folder itu secara langsung;
+- aplikasinya sendiri hanya menyajikan isi subfolder `public/`;
+- konfigurasi bawaan aaPanel juga menolak akses ke `.env` dan `.git`.
+
+> ⚠️ **Jangan hapus blok Nginx Presensi** selama folder aplikasi ada di dalam folder situs. Tanpa
+> blok itu, isi folder (kode, `node_modules`) bisa dibuka langsung lewat browser.
 
 ---
 
@@ -74,7 +78,7 @@ panduan migrasi Sensus Pajak (`docs/migrasi-server-kantor.md` di repo Sensus Paj
 Salin satu baris ini ke Terminal:
 
 ```bash
-cd /www/wwwroot && { [ -d presensi ] || git clone https://github.com/bapendabjb-ui/presensi.git presensi; } && cd presensi && git pull --ff-only && bash deploy/pasang.sh
+cd /www/wwwroot/36.91.46.42 && { [ -d presensi/.git ] || git clone https://github.com/bapendabjb-ui/presensi.git presensi; } && cd presensi && git pull --ff-only && bash deploy/pasang.sh
 ```
 
 Skrip [`deploy/pasang.sh`](../deploy/pasang.sh) hanya menanyakan **password root MySQL**
@@ -189,7 +193,7 @@ Sesekali salin hasil backup ke tempat lain, misalnya harddisk kantor.
 Setelah ada perubahan kode yang sudah di-*push* ke GitHub:
 
 ```bash
-cd /www/wwwroot/presensi && bash deploy/perbarui.sh
+cd /www/wwwroot/36.91.46.42/presensi && bash deploy/perbarui.sh
 ```
 
 Skrip ini mengambil kode terbaru, install, build, lalu me-*reload* aplikasi. Bila satu langkah
@@ -207,7 +211,7 @@ tetapi disimpan sebagai patch di `~/presensi-suntingan/`. `.env` tidak tersentuh
 | --------------------------------- | ---------------------------------------------------------- |
 | Lihat status                      | `pm2 status`                                               |
 | Lihat log                         | `pm2 logs presensi --lines 100`                            |
-| Ganti password admin              | ubah `ADMIN_PASSWORD` di `/www/wwwroot/presensi/.env`, lalu `pm2 reload presensi --update-env` |
+| Ganti password admin              | ubah `ADMIN_PASSWORD` di `/www/wwwroot/36.91.46.42/presensi/.env`, lalu `pm2 reload presensi --update-env` |
 | Cek kesehatan                     | `curl -s http://127.0.0.1:4100/presensi/healthz`           |
 
 ---
