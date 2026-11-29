@@ -58,7 +58,7 @@
       letter-spacing: -0.02em;
       overflow-wrap: anywhere;
     }
-    /* Nama acara panjang: judul diperkecil. QR selalu 10 cm (lihat fitIsi() di bawah). */
+    /* Nama acara panjang: judul diperkecil. QR selalu 14 cm (lihat fitIsi() di bawah). */
     .sheet.panjang h1 { font-size: 25pt }
     .sheet .meta {
       display: flex;
@@ -80,7 +80,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 7mm;
+      gap: 12mm; /* jarak QR ke tautan pendek */
       padding-top: 10mm;
     }
 
@@ -114,8 +114,8 @@
       background: #fff;
       border-radius: 8mm;
     }
-    /* Ukuran QR tetap 10 cm di semua gaya & kondisi. */
-    .sheet .qr img { display: block; width: 100mm; height: 100mm }
+    /* Ukuran QR tetap 14 cm di semua gaya & kondisi. */
+    .sheet .qr img { display: block; width: 140mm; height: 140mm }
     .sheet .qr i {
       position: absolute;
       width: 15mm;
@@ -130,9 +130,9 @@
     /* Garis aksen di bawah judul (gaya Bingkai, Resmi Gelap, Meriah, Hitam Putih) */
     .sheet .accent { width: 24mm; height: 1.8mm; border-radius: 1mm; background: var(--brand); margin-top: 6mm; flex-shrink: 0 }
 
-    /* Isi terlalu banyak untuk satu lembar (nama/lokasi panjang): QR tetap 10 cm,
+    /* Isi terlalu banyak untuk satu lembar (nama/lokasi panjang): QR tetap 14 cm,
        bagian lain yang dirapatkan bertahap, tingkat 1-4 (diatur fitIsi()). */
-    .sheet[data-rapat] .qr-area { padding-top: 4mm; gap: 4mm }
+    .sheet[data-rapat] .qr-area { padding-top: 4mm; gap: 9mm }
     .sheet[data-rapat] .meta { margin-top: 4mm }
     .sheet[data-rapat] .accent { margin-top: 4mm }
     .sheet[data-rapat] .logo { margin-bottom: 5mm }
@@ -440,7 +440,7 @@
         }
 
         /**
-         * QR selalu 10 cm. Bila isi tidak muat satu lembar (nama acara / lokasi
+         * QR selalu 14 cm. Bila isi tidak muat satu lembar (nama acara / lokasi
          * panjang), yang dirapatkan bagian lain: jarak, judul, lambang, dan teks
          * tanggal/lokasi — bertahap, tingkat 1 sampai 4 (lihat CSS data-rapat).
          */
