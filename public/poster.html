@@ -287,7 +287,7 @@
   <script src="/js/ui.js"></script>
   <script>
     (async function () {
-      const { appUrl, api, esc, fmtDayLong, fmtTime, emptyState } = window.UI;
+      const { appUrl, api, esc, fmtDateFull, emptyState } = window.UI;
       const id = location.pathname.split("/").pop();
       const root = document.getElementById("root");
 
@@ -370,7 +370,7 @@
         const meta =
           (event.starts_at
             ? '<span><i data-lucide="calendar"></i>' +
-              esc(fmtDayLong(event.starts_at)) + " · " + esc(fmtTime(event.starts_at)) + "</span>"
+              esc(fmtDateFull(event.starts_at)) + "</span>"
             : "") +
           (event.location ? '<span><i data-lucide="map-pin"></i>' + esc(event.location) + "</span>" : "");
 

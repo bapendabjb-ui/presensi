@@ -5,7 +5,7 @@
    Event → Form (lihat server/form.js).
    ============================================================ */
 (function () {
-  const { appUrl, api, esc, fmtDayLong, fmtTime, emptyState } = window.UI;
+  const { appUrl, api, esc, fmtDateFull, fmtTime, emptyState } = window.UI;
 
   const token = decodeURIComponent(location.pathname.split("/").pop());
   const root = document.getElementById("root");
@@ -29,7 +29,7 @@
 
   function header(event) {
     const waktu = event.starts_at
-      ? esc(fmtDayLong(event.starts_at)) + " · " + esc(fmtTime(event.starts_at))
+      ? esc(fmtDateFull(event.starts_at))
       : null;
 
     return (

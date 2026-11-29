@@ -86,6 +86,16 @@
     return HARI[d.getDay()] + ", " + d.getDate() + " " + BULAN[d.getMonth()] + " " + d.getFullYear();
   }
 
+  const BULAN_LENGKAP = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
+    "Agustus", "September", "Oktober", "November", "Desember"];
+
+  /** "Kamis, 3 Desember 2026" — tanpa jam, bulan ditulis lengkap (poster & halaman tamu). */
+  function fmtDateFull(value) {
+    const d = toDate(value);
+    if (!d) return "—";
+    return HARI[d.getDay()] + ", " + d.getDate() + " " + BULAN_LENGKAP[d.getMonth()] + " " + d.getFullYear();
+  }
+
   /** "3 menit lalu", "2 jam lalu", … */
   function fmtRelative(value) {
     const d = toDate(value);
@@ -916,7 +926,7 @@
   window.UI = {
     appUrl, api, esc, toast, modal, confirmDialog,
     answerText, answerLines, signatureUrl,
-    fmtDate, fmtTime, fmtDayLong, fmtRelative, fmtNumber, toDate,
+    fmtDate, fmtTime, fmtDayLong, fmtDateFull, fmtRelative, fmtNumber, toDate,
     initials, avatarTone, areaChart, progressRing, animateRings, emptyState,
   };
 })();
