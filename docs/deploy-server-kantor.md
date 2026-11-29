@@ -223,7 +223,8 @@ tetapi disimpan sebagai patch di `~/presensi-suntingan/`. `.env` tidak tersentuh
 | --------------------------------- | ---------------------------------------------------------- |
 | Lihat status                      | `pm2 status`                                               |
 | Lihat log                         | `pm2 logs presensi --lines 100`                            |
-| Ganti password admin              | ubah `ADMIN_PASSWORD` di `/www/wwwroot/36.91.46.42/presensi/.env`, lalu `pm2 reload presensi --update-env` |
+| Ganti password admin              | di panel: menu **Ganti password** (sidebar, di atas Keluar) |
+| Lupa password admin               | `cd /www/wwwroot/36.91.46.42/presensi && npm run reset-password && pm2 reload presensi` — password baru (acak) tampil di layar |
 | Cek kesehatan                     | `curl -s http://127.0.0.1:4100/presensi/healthz`           |
 
 ---

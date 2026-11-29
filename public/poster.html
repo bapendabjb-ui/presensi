@@ -72,16 +72,25 @@
     .sheet .meta span { display: inline-flex; align-items: center; gap: 2.2mm }
     .sheet .meta svg { width: 4.8mm; height: 4.8mm; flex-shrink: 0 }
 
+    /* QR mengisi sisa lembar di bawah judul, di tengah secara vertikal */
+    .sheet .qr-area {
+      flex: 1 1 auto;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 10mm;
+    }
+
     /* Kartu QR dengan sudut "bidik" seperti jendela pemindai kamera */
     .sheet .qr {
       position: relative;
-      margin-top: 14mm;
-      margin-bottom: 8mm; /* jarak minimum ke kotak tautan */
+      flex-shrink: 0;
       padding: 8mm;
       background: #fff;
       border-radius: 8mm;
     }
-    .sheet .qr img { display: block; width: var(--qr, 124mm); height: var(--qr, 124mm) }
+    .sheet .qr img { display: block; width: var(--qr, 140mm); height: var(--qr, 140mm) }
     .sheet .qr i {
       position: absolute;
       width: 15mm;
@@ -92,25 +101,6 @@
     .sheet .qr .tr { top: 0; right: 0; border-top-width: 1.8mm; border-right-width: 1.8mm; border-top-right-radius: 8mm }
     .sheet .qr .bl { bottom: 0; left: 0; border-bottom-width: 1.8mm; border-left-width: 1.8mm; border-bottom-left-radius: 8mm }
     .sheet .qr .br { bottom: 0; right: 0; border-bottom-width: 1.8mm; border-right-width: 1.8mm; border-bottom-right-radius: 8mm }
-
-    /* Tautan cadangan sebagai kotak penutup di dasar lembar */
-    .sheet .link {
-      margin-top: auto;
-      width: 100%;
-      max-width: 150mm;
-      padding: 5mm 8mm;
-      border-radius: 6mm;
-      background: #f4f2fe;
-    }
-    .sheet .link p { margin: 0 }
-    .sheet .link .label {
-      font-size: 8.5pt;
-      font-weight: 700;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .sheet .link .url { margin-top: 2mm; font-size: 11pt; font-weight: 700; word-break: break-all }
 
     /* Garis aksen di bawah judul (gaya Bingkai, Resmi Gelap, Meriah, Hitam Putih) */
     .sheet .accent { width: 24mm; height: 1.8mm; border-radius: 1mm; background: var(--brand); margin-top: 6mm; flex-shrink: 0 }
@@ -169,9 +159,7 @@
     .gaya-gelap .o2 { width: 110mm; height: 110mm; bottom: -40mm; right: -35mm }
     .gaya-gelap h1 { color: #fff }
     .gaya-gelap .meta { color: rgb(255 255 255 / 0.82) }
-    .gaya-gelap .link { background: rgb(255 255 255 / 0.08) }
     .gaya-gelap .qr { box-shadow: 0 6mm 18mm rgb(0 0 0 / 0.35) }
-    .gaya-gelap .link .label { color: rgb(255 255 255 / 0.6) }
 
     /* ---------------------- Gaya: Resmi (biru dongker & emas) ---------------------- */
     .gaya-resmi { --brand: #c9a227 }
@@ -198,8 +186,6 @@
     .gaya-resmi h1 { color: #fff }
     .gaya-resmi .meta { color: #f3d98b }
     .gaya-resmi .qr { border: 0.5mm solid #ece7d8; box-shadow: 0 5mm 14mm rgb(11 36 71 / 0.28) }
-    .gaya-resmi .link { background: #fbf6e8 }
-    .gaya-resmi .link .label { color: #8a6d1d }
 
     /* -------------- Gaya: Resmi Gelap (tata letak Gelap, warna Resmi) -------------- */
     .gaya-resmigelap {
@@ -214,8 +200,6 @@
     .gaya-resmigelap .accent { width: 30mm; background: linear-gradient(90deg, #a87d12, #f1d27a 50%, #a87d12) }
     .gaya-resmigelap .meta { color: #f3d98b }
     .gaya-resmigelap .qr { box-shadow: 0 6mm 18mm rgb(0 0 0 / 0.4) }
-    .gaya-resmigelap .link { background: rgb(255 255 255 / 0.06); border: 0.35mm solid rgb(212 167 44 / 0.5) }
-    .gaya-resmigelap .link .label { color: #e6c460 }
 
     /* ------------------------------ Gaya: Merah Putih ------------------------------ */
     .gaya-merahputih { --brand: #c8102e }
@@ -231,8 +215,6 @@
     .gaya-merahputih h1 { color: #fff }
     .gaya-merahputih .meta { color: rgb(255 255 255 / 0.9) }
     .gaya-merahputih .qr { border: 0.5mm solid #f1e3e5; box-shadow: 0 5mm 14mm rgb(120 10 25 / 0.22) }
-    .gaya-merahputih .link { background: #fdeef0 }
-    .gaya-merahputih .link .label { color: #9b1b2e }
 
     /* ------------------- Gaya: Meriah (konfeti warna lambang) ------------------- */
     .gaya-meriah { --brand: #e0a526 }
@@ -241,8 +223,6 @@
     .gaya-meriah .accent { width: 34mm; background: linear-gradient(90deg, #e10016, #f6bd3e 50%, #88b71b) }
     .gaya-meriah .meta { color: #b3121f }
     .gaya-meriah .qr { border: 0.5mm solid #f1e6c8; box-shadow: 0 4mm 12mm rgb(150 100 0 / 0.16) }
-    .gaya-meriah .link { background: #fff7e0 }
-    .gaya-meriah .link .label { color: #9a6b00 }
 
     /* ------------------- Gaya: Hitam Putih (hemat tinta) ------------------- */
     .gaya-hitamputih { --brand: #18181b }
@@ -263,8 +243,6 @@
     .gaya-hitamputih .accent { height: 0.8mm }
     .gaya-hitamputih .meta { color: #3f3f46 }
     .gaya-hitamputih .qr { border: 0.4mm solid #d4d4d8 }
-    .gaya-hitamputih .link { background: none; border: 0.35mm solid #18181b }
-    .gaya-hitamputih .link .label { color: #52525b }
 
     /* --------------------------------- Layar --------------------------------- */
     #scaler { transform-origin: top left; width: 210mm }
@@ -374,8 +352,8 @@
           );
         }
 
-        const url = location.origin + appUrl("/daftar/" + event.public_token);
         const lambang = document.getElementById("lambang-src").getAttribute("src");
+        // Berisi tautan pendek (bit.ly/s.id) bila diisi di jendela QR event.
         const qrSrc = appUrl("/api/events/" + event.id + "/register-qr.png?size=1200");
 
         root.innerHTML =
@@ -405,10 +383,8 @@
               "<h1>" + esc(event.name) + "</h1>" +
               (BERAKSEN.has(gaya) ? '<div class="accent"></div>' : "") +
               (meta ? '<div class="meta">' + meta + "</div>" : "") +
-              '<div class="qr"><img src="' + qrSrc + '" alt="QR pendaftaran" />' +
-                '<i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>' +
-              '<div class="link"><p class="label">Atau buka tautan ini</p>' +
-                '<p class="url">' + esc(url) + "</p></div>" +
+              '<div class="qr-area"><div class="qr"><img src="' + qrSrc + '" alt="QR pendaftaran" />' +
+                '<i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div></div>' +
             "</div>";
           lucide.createIcons({ nameAttr: "data-lucide" });
 
@@ -420,19 +396,20 @@
 
         /**
          * QR sebesar mungkin, tetapi semua isi harus muat di satu lembar:
-         * mulai 124mm, diperkecil 4mm sampai tidak ada yang meluber
+         * mulai 140mm, diperkecil 4mm sampai kartu QR tidak meluber
          * (nama acara panjang, lokasi panjang, dsb.).
          */
         function fitQr() {
           const content = sheet.querySelector(".content");
-          const last = content.lastElementChild;
+          const kartu = content.querySelector(".qr");
           // Batasnya tepi dalam (tanpa padding bawah): isi yang masuk ke area
           // padding sudah keluar dari bingkai/garis dasar. offsetTop/Height
-          // adalah ukuran tata letak, tidak terpengaruh skala pratinjau.
+          // (relatif ke .content) adalah ukuran tata letak, tidak terpengaruh
+          // skala pratinjau.
           const meluber = () =>
-            last.offsetTop + last.offsetHeight >
+            kartu.offsetTop + kartu.offsetHeight >
             content.clientHeight - parseFloat(getComputedStyle(content).paddingBottom) + 0.5;
-          let mm = 124;
+          let mm = 140;
           sheet.style.setProperty("--qr", mm + "mm");
           while (meluber() && mm > 70) {
             mm -= 4;

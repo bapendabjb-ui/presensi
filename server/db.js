@@ -74,6 +74,7 @@ const SCHEMA = [
      self_register ENUM('off','daftar','hadir') NOT NULL DEFAULT 'off',
      public_token  VARCHAR(32) NULL,
      form_config MEDIUMTEXT NULL,
+     short_url   VARCHAR(255) NULL,
      color       VARCHAR(16) NOT NULL DEFAULT 'brand',
      created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
      PRIMARY KEY (id),
@@ -119,6 +120,14 @@ const SCHEMA = [
        REFERENCES events (id) ON DELETE CASCADE
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
+  /* Pengaturan aplikasi: hash password admin & versi sesi (lihat server/auth.js). */
+  `CREATE TABLE IF NOT EXISTS settings (
+     name       VARCHAR(64) NOT NULL,
+     value      TEXT NOT NULL,
+     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+     PRIMARY KEY (name)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
   /* Gambar tanda tangan dari form pendaftaran (lihat server/form.js). */
   `CREATE TABLE IF NOT EXISTS signatures (
      participant_id INT UNSIGNED NOT NULL,
@@ -162,6 +171,11 @@ const MIGRATIONS = [
     table: "events",
     column: "form_config",
     ddl: `ALTER TABLE events ADD COLUMN form_config MEDIUMTEXT NULL AFTER public_token`,
+  },
+  {
+    table: "events",
+    column: "short_url",
+    ddl: `ALTER TABLE events ADD COLUMN short_url VARCHAR(255) NULL AFTER form_config`,
   },
   {
     table: "participants",

@@ -214,6 +214,16 @@ tampil di menu **Laporan** (di bawah nama tamu), di tombol **Lihat jawaban** pad
 dan menjadi satu kolom per pertanyaan di ekspor CSV. Tamu yang memindai ulang dengan email atau
 nomor telepon yang sama tidak tercatat ganda, dan jawaban pertamanya tidak tertimpa.
 
+### Tautan pendek (bit.ly / s.id)
+
+Di jendela **QR** event, salin tautan pendaftaran, buat tautan pendeknya di bit.ly atau
+s.id, lalu tempel ke kolom **Tautan pendek**. Saat disimpan, server memeriksa bahwa tautan
+itu memang mengarah ke pendaftaran event ini (salah tempel ditolak). Sejak itu QR di jendela
+dan di poster berisi tautan pendek; tautan panjang tetap berlaku.
+
+Setelah dipindai, browser tetap berakhir di alamat aslinya — layanan pemendek hanya
+meneruskan. Untuk alamat resmi di browser, pakai subdomain `.go.id` (lihat panduan server).
+
 ### Yang dilihat pengunjung
 
 Setelah memindai, HP mereka membuka halaman pendaftaran (mobile-first, tanpa perlu
@@ -308,9 +318,15 @@ membedakan tiap kondisi tanpa menangani error HTTP.
 
 ## Keamanan
 
-Aplikasi memakai **satu akun admin** dengan password dari environment variable, dan
-sesi disimpan pada cookie `httpOnly` yang ditandatangani HMAC-SHA256 (berlaku 12
-jam). Ini memadai untuk panitia internal. Bila nanti perlu banyak akun panitia dengan
-peran berbeda, tabel `users` dan hashing bcrypt perlu ditambahkan.
+Aplikasi memakai **satu akun admin**. Password awalnya diambil dari `ADMIN_PASSWORD`;
+setelah diganti lewat menu **Ganti password** di panel, password disimpan sebagai hash
+scrypt di tabel `settings` dan nilai `.env` tidak dipakai lagi. Mengganti password
+membuat semua perangkat lain yang sedang login otomatis keluar.
+
+Lupa password: `npm run reset-password` (password acak baru tampil di layar) atau
+`npm run reset-password -- PasswordBaru`, lalu muat ulang aplikasi (`pm2 reload presensi`).
+
+Sesi disimpan pada cookie `httpOnly` yang ditandatangani HMAC-SHA256 (berlaku 12 jam).
+Bila nanti perlu banyak akun panitia dengan peran berbeda, tabel `users` perlu ditambahkan.
 
 Pastikan `SESSION_SECRET` diganti dengan string acak di produksi.

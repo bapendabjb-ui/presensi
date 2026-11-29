@@ -70,7 +70,8 @@ else
   cat > .env <<ENV
 NODE_ENV=production
 
-# Password satu-satunya akun admin. Ganti kapan saja di sini, lalu: pm2 reload presensi
+# Password awal akun admin. Setelah diganti lewat menu "Ganti password" di panel,
+# nilai ini tidak dipakai lagi. Lupa password: npm run reset-password
 ADMIN_PASSWORD=${PASSWORD_ADMIN_BARU}
 # Penanda tangan cookie login. Bila diganti, semua yang sedang login keluar.
 SESSION_SECRET=${SECRET}
@@ -201,8 +202,8 @@ for _ in $(seq 1 15); do
       echo
       echo " Password admin : ${PASSWORD_ADMIN_BARU}"
       echo
-      echo " CATAT password ini sekarang. Password juga tersimpan di .env"
-      echo " (ADMIN_PASSWORD)."
+      echo " CATAT password ini sekarang, lalu ganti lewat menu"
+      echo " \"Ganti password\" di panel setelah masuk."
     fi
     echo
     echo " Langkah berikutnya: pasang blok Nginx untuk ${BASE:-/} (port ${PORT_APP})"

@@ -3,6 +3,7 @@
 
    Susunan disimpan sebagai JSON di events.form_config:
      {
+       title: "Buku Tamu",               // judul kecil di atas nama acara
        intro: "Teks pembuka di atas form",
        email: { required: false },
        phone: { required: true },
@@ -35,12 +36,14 @@ const LIMIT = {
   label: 200,
   help: 300,
   option: 120,
+  title: 60,
   intro: 2000,
   text: 500,
   paragraph: 2000,
   signatureBytes: 300 * 1024,
 };
 
+const DEFAULT_TITLE = "Pendaftaran Peserta";
 const DEFAULT_ORG = { show: true, required: false, label: "Alamat" };
 /** Label bawaan versi lama — susunan yang masih memakainya ikut berganti ke "Alamat". */
 const OLD_ORG_LABEL = "Instansi / asal";
@@ -48,6 +51,7 @@ const DEFAULT_REQUIRED = { email: false, phone: true };
 
 export function defaultConfig() {
   return {
+    title: DEFAULT_TITLE,
     intro: "",
     email: { required: DEFAULT_REQUIRED.email },
     phone: { required: DEFAULT_REQUIRED.phone },
@@ -83,6 +87,10 @@ export function parseConfig(text) {
 /** Validasi susunan form kiriman panitia. Melempar FormError bila tidak sah. */
 export function sanitizeConfig(input) {
   if (!input || typeof input !== "object") throw new FormError("Susunan form tidak valid.");
+
+  // Judul kecil di atas nama acara pada halaman tamu, mis. "Buku Tamu".
+  const title = str(input.title) || DEFAULT_TITLE;
+  if (title.length > LIMIT.title) throw new FormError(`Judul form maksimal ${LIMIT.title} karakter.`);
 
   const intro = str(input.intro);
   if (intro.length > LIMIT.intro) throw new FormError(`Deskripsi form maksimal ${LIMIT.intro} karakter.`);
@@ -140,7 +148,7 @@ export function sanitizeConfig(input) {
     return field;
   });
 
-  return { intro, email, phone, org, fields };
+  return { title, intro, email, phone, org, fields };
 }
 
 /** Baca participants.answers. Isi rusak dianggap kosong. */

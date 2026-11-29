@@ -457,9 +457,10 @@
           '<span class="badge badge-live">' + esc(SELF_LABEL[event.self_register] || "") + "</span>" +
 
           '<div class="mt-4 p-4 bg-white rounded-2xl border line">' +
-            '<img src="' + appUrl("/api/events/" + event.id + "/register-qr.png?size=440") + '" ' +
+            '<img id="pub-qr" src="' + appUrl("/api/events/" + event.id + "/register-qr.png?size=440") + '" ' +
               'alt="QR pendaftaran" class="h-52 w-52 block" />' +
           "</div>" +
+          '<p id="pub-qr-isi" class="mt-2 text-[12px] font-semibold text-muted break-all"></p>' +
 
           '<p class="mt-5 text-[11px] font-bold uppercase tracking-wider text-muted">Tautan pendaftaran</p>' +
           '<div class="mt-2 flex gap-2 w-full">' +
@@ -467,6 +468,15 @@
             '<button id="pub-copy" class="btn btn-outline shrink-0" title="Salin tautan" aria-label="Salin tautan">' +
               '<i data-lucide="copy" class="h-4 w-4"></i></button>' +
           "</div>" +
+
+          // Tautan pendek (bit.ly / s.id) yang mengarah ke tautan di atas -> dipakai QR.
+          '<p class="mt-5 text-[11px] font-bold uppercase tracking-wider text-muted">Tautan pendek (bit.ly / s.id)</p>' +
+          '<div class="mt-2 flex gap-2 w-full">' +
+            '<input id="pub-short" class="input text-[12px]" maxlength="255" aria-label="Tautan pendek" ' +
+              'placeholder="Contoh: https://bit.ly/UndianPajak" value="' + esc(event.short_url || "") + '" />' +
+            '<button id="pub-short-save" class="btn btn-outline shrink-0">Simpan</button>' +
+          "</div>" +
+          '<p id="pub-short-msg" class="hidden mt-2 w-full text-left text-[12px] font-medium"></p>' +
 
           '<div class="mt-5 w-full rounded-xl surface-sunken p-4 flex gap-3 text-left">' +
             '<i data-lucide="info" class="h-4 w-4 text-brand-500 shrink-0 mt-0.5"></i>' +
@@ -493,6 +503,49 @@
             input.select();
           }
           toast("Tautan disalin.");
+        });
+
+        const qrImg = wrap.querySelector("#pub-qr");
+        const qrIsi = wrap.querySelector("#pub-qr-isi");
+        const shortInput = wrap.querySelector("#pub-short");
+        const shortSave = wrap.querySelector("#pub-short-save");
+        const shortMsg = wrap.querySelector("#pub-short-msg");
+
+        /** Keterangan isi QR di bawah gambarnya. */
+        function paintQrIsi() {
+          qrIsi.textContent = event.short_url ? "QR berisi " + event.short_url.replace(/^https?:\/\//, "") : "";
+          qrIsi.classList.toggle("hidden", !event.short_url);
+        }
+        function pesan(text, tone) {
+          shortMsg.textContent = text;
+          shortMsg.className = "mt-2 w-full text-left text-[12px] font-medium " +
+            (tone === "error" ? "text-rose-600 dark:text-rose-400" : "text-amber-700 dark:text-amber-400");
+          shortMsg.classList.toggle("hidden", !text);
+        }
+        paintQrIsi();
+
+        async function simpanShort() {
+          pesan("");
+          shortSave.disabled = true;
+          shortSave.textContent = "Memeriksa…";
+          try {
+            const res = await api.put("/api/events/" + event.id + "/short-url", { short_url: shortInput.value });
+            event.short_url = res.short_url; // kartu event ikut tahu tanpa memuat ulang
+            shortInput.value = res.short_url || "";
+            qrImg.src = appUrl("/api/events/" + event.id + "/register-qr.png?size=440&t=" + Date.now());
+            paintQrIsi();
+            if (res.peringatan) pesan(res.peringatan, "warning");
+            toast(res.short_url ? "Tautan pendek disimpan. QR sekarang memakai tautan pendek." : "Tautan pendek dihapus.");
+          } catch (err) {
+            pesan(err.message, "error");
+          } finally {
+            shortSave.disabled = false;
+            shortSave.textContent = "Simpan";
+          }
+        }
+        shortSave.addEventListener("click", simpanShort);
+        shortInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); simpanShort(); }
         });
       },
     });
@@ -609,6 +662,8 @@
     { type: "signature", label: "Tanda tangan", icon: "signature" },
   ];
   const HAS_OPTIONS = new Set(["radio", "checkbox", "select"]);
+  /** Pilihan cepat judul form (judul kecil di atas nama acara di halaman tamu). */
+  const JUDUL_FORM = ["Pendaftaran Peserta", "Daftar Hadir", "Buku Tamu", "Registrasi Tamu"];
   const MAX_FIELDS = 30;
   const MAX_OPTIONS = 50;
   const LEAVE_WARNING = "Perubahan pada form pendaftaran belum disimpan. Tinggalkan halaman ini?";
@@ -689,8 +744,16 @@
         '<div class="card overflow-hidden">' +
           '<div class="h-2 bg-brand-600"></div>' +
           '<div class="p-6">' +
-            '<p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-500">Pendaftaran Peserta</p>' +
-            '<h3 class="text-2xl font-extrabold leading-tight mt-2">' + esc(event.name) + "</h3>" +
+            '<label class="label" for="fb-title">Judul form</label>' +
+            '<input id="fb-title" data-k="title" class="input font-bold" maxlength="60" placeholder="Pendaftaran Peserta" />' +
+            '<div id="fb-title-pilih" class="flex flex-wrap gap-1.5 mt-2">' +
+              JUDUL_FORM.map((j) =>
+                '<button type="button" data-title="' + j + '" class="h-7 px-3 rounded-full border text-[12px] font-semibold ' +
+                'text-muted transition hover:bg-[var(--surface-hover)] aria-pressed:border-brand-500 aria-pressed:text-brand-600 ' +
+                'dark:aria-pressed:text-brand-300 aria-pressed:bg-brand-500/8">' + j + "</button>"
+              ).join("") +
+            "</div>" +
+            '<h3 class="text-2xl font-extrabold leading-tight mt-5">' + esc(event.name) + "</h3>" +
             '<textarea data-k="intro" rows="2" maxlength="2000" class="input mt-4" ' +
               'placeholder="Deskripsi form (opsional)"></textarea>' +
           "</div>" +
@@ -720,6 +783,14 @@
     const resetBtn = document.getElementById("fb-reset");
     const saveBtn = document.getElementById("fb-save");
     const introEl = fb.querySelector('[data-k="intro"]');
+    const titleEl = fb.querySelector('[data-k="title"]');
+
+    /** Tandai pilihan cepat judul yang sedang dipakai. */
+    function paintTitle() {
+      fb.querySelectorAll("[data-title]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.title === state.title.trim()))
+      );
+    }
 
     /* ---------------------------- Gambar ulang ---------------------------- */
     /** Satu pertanyaan bawaan. `key` diisi bila wajib/tidaknya bisa diatur (email, phone). */
@@ -881,6 +952,8 @@
 
     function paintAll() {
       introEl.value = state.intro;
+      titleEl.value = state.title;
+      paintTitle();
       paintFixed();
       paintFields();
       paintAdd();
@@ -941,6 +1014,9 @@
         if (k === "label" || k === "help") f[k] = t.value;
         else if (t.dataset.opt != null) f.options[Number(t.dataset.opt)] = t.value;
         clearCardError(f.id);
+      } else if (k === "title") {
+        state.title = t.value;
+        paintTitle();
       } else if (k === "intro") {
         state.intro = t.value;
       } else if (k === "org.label") {
@@ -1052,6 +1128,15 @@
           el?.focus();
           if (el?.select) el.select();
         }
+        return;
+      }
+
+      const judul = e.target.closest("[data-title]");
+      if (judul) {
+        state.title = judul.dataset.title;
+        titleEl.value = state.title;
+        paintTitle();
+        paintStatus();
         return;
       }
 
@@ -2086,6 +2171,90 @@
     if (e.target.closest("[data-open-sidebar]")) openSidebar();
     if (e.target.closest("[data-close-sidebar]") || e.target === scrim) closeSidebar();
   });
+
+  /* --------------------------- Ganti password --------------------------- */
+  function openChangePassword() {
+    closeSidebar();
+    const field = (label, name, autocomplete, placeholder) =>
+      '<div data-pw="' + name + '"><label class="label" for="pw-' + name + '">' + label + "</label>" +
+      '<input id="pw-' + name + '" name="' + name + '" type="password" class="input" maxlength="200" ' +
+        'autocomplete="' + autocomplete + '"' + (placeholder ? ' placeholder="' + placeholder + '"' : "") + " />" +
+      '<p class="field-error hidden"></p></div>';
+
+    return modal({
+      title: "Ganti password",
+      subtitle: "Password untuk masuk ke panel admin",
+      size: "md",
+      body:
+        '<form id="pw-form" class="space-y-4" novalidate>' +
+          field("Password saat ini", "current", "current-password") +
+          field("Password baru", "next", "new-password", "Minimal 8 karakter") +
+          field("Ulangi password baru", "confirm", "new-password") +
+          '<label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer select-none">' +
+            '<input type="checkbox" id="pw-show" class="switch" /> Tampilkan password</label>' +
+        "</form>",
+      footer:
+        '<button data-close class="btn btn-outline">Batal</button>' +
+        '<button data-save class="btn btn-primary"><i data-lucide="check" class="h-4 w-4"></i> Simpan password</button>',
+      onMount(wrap, close) {
+        const form = wrap.querySelector("#pw-form");
+        const saveBtn = wrap.querySelector("[data-save]");
+        const input = (name) => form.querySelector('[name="' + name + '"]');
+
+        function setError(name, message) {
+          const box = form.querySelector('[data-pw="' + name + '"]');
+          box.classList.add("has-error");
+          const p = box.querySelector(".field-error");
+          p.textContent = message;
+          p.classList.remove("hidden");
+        }
+        function clearErrors() {
+          form.querySelectorAll("[data-pw]").forEach((box) => {
+            box.classList.remove("has-error");
+            box.querySelector(".field-error").classList.add("hidden");
+          });
+        }
+
+        form.addEventListener("input", (e) => {
+          const box = e.target.closest("[data-pw]");
+          if (!box) return;
+          box.classList.remove("has-error");
+          box.querySelector(".field-error").classList.add("hidden");
+        });
+        wrap.querySelector("#pw-show").addEventListener("change", (e) => {
+          form.querySelectorAll('input[name]').forEach((i) => (i.type = e.target.checked ? "text" : "password"));
+        });
+
+        async function submit() {
+          clearErrors();
+          const current = input("current").value;
+          const next = input("next").value;
+          const confirm = input("confirm").value;
+
+          if (!current) return setError("current", "Password saat ini wajib diisi.");
+          if (next.length < 8) return setError("next", "Password baru minimal 8 karakter.");
+          if (next === current) return setError("next", "Password baru harus berbeda dari password saat ini.");
+          if (confirm !== next) return setError("confirm", "Ulangan password tidak sama.");
+
+          saveBtn.disabled = true;
+          try {
+            await api.post("/api/account/password", { current, next });
+            close(true);
+            toast("Password berhasil diganti. Perangkat lain yang sedang login otomatis keluar.");
+          } catch (err) {
+            if (err.field === "current" || err.field === "next") setError(err.field, err.message);
+            else toast(err.message, "error");
+            saveBtn.disabled = false;
+          }
+        }
+
+        saveBtn.addEventListener("click", submit);
+        form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
+      },
+    });
+  }
+
+  document.getElementById("change-password").addEventListener("click", openChangePassword);
 
   document.getElementById("logout").addEventListener("click", async () => {
     const ok = await confirmDialog({

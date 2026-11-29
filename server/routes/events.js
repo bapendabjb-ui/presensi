@@ -158,20 +158,99 @@ router.put("/:id/form", async (req, res) => {
   res.json({ ok: true, config });
 });
 
+/* ------------------- Tautan pendek (bit.ly / s.id / dsb.) ------------------- */
+/**
+ * Ikuti pengalihan tautan pendek sampai ketemu tautan pendaftaran event ini.
+ * Berhenti begitu path-nya ".../daftar/<token>" — alamat itu sendiri tidak
+ * dipanggil, karena server sering tidak bisa memanggil IP publiknya sendiri.
+ */
+async function cekTujuan(shortUrl, token) {
+  const target = "/daftar/" + token;
+  let current = shortUrl;
+  for (let hop = 0; hop < 6; hop++) {
+    if (new URL(current).pathname.endsWith(target)) return { status: "cocok", tujuan: current };
+    let res;
+    try {
+      res = await fetch(current, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(6000),
+        headers: { "User-Agent": "Presensi (pemeriksa tautan)" },
+      });
+    } catch {
+      return { status: "tak-terjangkau" };
+    }
+    const lokasi = res.headers.get("location");
+    if (res.status >= 300 && res.status < 400 && lokasi) {
+      current = new URL(lokasi, current).href;
+      continue;
+    }
+    return { status: "tidak-cocok", tujuan: current };
+  }
+  return { status: "tidak-cocok", tujuan: current };
+}
+
+router.put("/:id/short-url", async (req, res) => {
+  const event = await one("SELECT id, public_token FROM events WHERE id = ?", [req.params.id]);
+  if (!event) return res.status(404).json({ error: "Event tidak ditemukan." });
+
+  const masukan = String(req.body?.short_url ?? "").trim();
+  if (!masukan) {
+    await run("UPDATE events SET short_url = NULL WHERE id = ?", [event.id]);
+    return res.json({ short_url: null });
+  }
+  if (!event.public_token) {
+    return res.status(400).json({ error: "Nyalakan pendaftaran mandiri dulu." });
+  }
+
+  // "bit.ly/Abc" tanpa skema juga diterima (dianggap https://). Skema lain
+  // (ftp:, javascript:, dsb.) ditolak, dan nama host harus bertitik (bit.ly, s.id).
+  const tidakValid = () =>
+    res.status(400).json({ error: "Tautan tidak valid. Contoh: https://bit.ly/UndianPajak" });
+  const adaSkema = /^[a-z][a-z0-9+.-]*:/i.test(masukan) && !/^[^:/]+:\d+(\/|$)/.test(masukan);
+  let parsed;
+  try {
+    parsed = new URL(adaSkema ? masukan : "https://" + masukan);
+  } catch {
+    return tidakValid();
+  }
+  if (!/^https?:$/.test(parsed.protocol) || !parsed.hostname.includes(".")) return tidakValid();
+  const shortUrl = parsed.href;
+  if (shortUrl.length > 255) return tidakValid();
+
+  const cek = await cekTujuan(shortUrl, event.public_token);
+  if (cek.status === "tidak-cocok") {
+    return res.status(400).json({
+      error: "Tautan pendek ini tidak mengarah ke tautan pendaftaran event ini" +
+        (cek.tujuan ? " (tujuannya: " + cek.tujuan + ")" : "") + ". Periksa lagi di bit.ly / s.id.",
+    });
+  }
+
+  await run("UPDATE events SET short_url = ? WHERE id = ?", [shortUrl, event.id]);
+  res.json({
+    short_url: shortUrl,
+    // Server tanpa akses internet tidak bisa memeriksa — tetap disimpan.
+    peringatan: cek.status === "tak-terjangkau"
+      ? "Tersimpan, tetapi tujuannya tidak bisa diperiksa dari server. Pastikan dengan membukanya di HP."
+      : null,
+  });
+});
+
 /**
  * QR berisi tautan pendaftaran mandiri — untuk poster di pintu masuk.
  * Isinya URL penuh, jadi kamera bawaan HP bisa langsung membukanya.
  */
 router.get("/:id/register-qr.png", async (req, res) => {
-  const event = await one("SELECT public_token FROM events WHERE id = ?", [req.params.id]);
+  const event = await one("SELECT public_token, short_url FROM events WHERE id = ?", [req.params.id]);
   if (!event?.public_token) {
     return res.status(404).send("Pendaftaran mandiri belum dinyalakan untuk event ini.");
   }
 
   const origin = `${req.protocol}://${req.get("host")}`;
   const size = Math.min(1200, Math.max(160, Number(req.query.size) || 480));
+  // Tautan pendek (bila diisi) membuat QR lebih sederhana & alamat IP tak terlihat.
+  const isi = event.short_url || `${origin}${url("/daftar/")}${event.public_token}`;
 
-  const png = await QRCode.toBuffer(`${origin}${url("/daftar/")}${event.public_token}`, {
+  const png = await QRCode.toBuffer(isi, {
     width: size,
     margin: 1,
     errorCorrectionLevel: "M", // toleran terhadap cetakan yang sedikit kotor

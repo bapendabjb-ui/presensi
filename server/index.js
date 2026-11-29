@@ -10,7 +10,8 @@ import cookieParser from "cookie-parser";
 import "./async-errors.js"; // galat handler async -> error handler, bukan proses mati
 import { BASE_PATH, url } from "./base.js";
 import { initDb, dbInfo } from "./db.js";
-import { checkPassword, issueSession, clearSession, currentUser, requirePage, requireAuth } from "./auth.js";
+import { checkPassword, issueSession, clearSession, currentUser, requirePage, requireAuth, initAuth } from "./auth.js";
+import accountRouter from "./routes/account.js";
 import eventsRouter from "./routes/events.js";
 import participantsRouter from "./routes/participants.js";
 import checkinRouter from "./routes/checkin.js";
@@ -136,8 +137,8 @@ site.get("/login", (req, res) => {
   page("login.html")(req, res);
 });
 
-site.post("/api/login", (req, res) => {
-  if (!checkPassword(req.body?.password)) {
+site.post("/api/login", async (req, res) => {
+  if (!(await checkPassword(req.body?.password))) {
     return res.status(401).json({ error: "Password salah." });
   }
   issueSession(res);
@@ -152,6 +153,7 @@ site.post("/api/logout", (req, res) => {
 site.get("/api/me", requireAuth, (req, res) => res.json({ user: req.user }));
 
 /* ---------------------------------- API ----------------------------------- */
+site.use("/api/account", accountRouter);
 site.use("/api/events", eventsRouter);
 site.use("/api/participants", participantsRouter);
 site.use("/api/checkin", checkinRouter);
@@ -216,6 +218,7 @@ const HOST = process.env.HOST || undefined;
 
 try {
   await initDb();
+  await initAuth();
   const { host, database } = dbInfo();
   app.listen(PORT, HOST, () => {
     console.log(`\n  Presensi siap`);

@@ -11,6 +11,7 @@
   const root = document.getElementById("root");
 
   const DEFAULT_FORM = {
+    title: "Pendaftaran Peserta",
     intro: "",
     email: { required: false },
     phone: { required: true },
@@ -37,7 +38,8 @@
           'shadow-lg shadow-brand-600/25 mb-4">' +
           '<i data-lucide="scan-line" class="h-6 w-6"></i>' +
         "</div>" +
-        '<p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-500">Pendaftaran Peserta</p>' +
+        '<p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-500">' +
+          esc((event.form && event.form.title) || DEFAULT_FORM.title) + "</p>" +
         '<h1 class="text-[22px] font-extrabold leading-tight mt-2">' + esc(event.name) + "</h1>" +
         (waktu ? '<p class="text-[13px] text-muted mt-2">' + waktu + "</p>" : "") +
         (event.location
@@ -472,7 +474,7 @@
 
     try {
       const event = await api.get("/api/public/event/" + encodeURIComponent(token));
-      document.title = "Daftar · " + event.name;
+      document.title = ((event.form && event.form.title) || DEFAULT_FORM.title) + " · " + event.name;
       renderForm(event);
     } catch (err) {
       root.innerHTML =

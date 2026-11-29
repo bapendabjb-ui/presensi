@@ -12,7 +12,8 @@
     "build": "tailwindcss -i ./src/input.css -o ./public/css/app.css --minify && node scripts/copy-vendor.js",
     "dev": "concurrently -k -n css,srv -c cyan,magenta \"tailwindcss -i ./src/input.css -o ./public/css/app.css --watch\" \"node --watch server/index.js\"",
     "start": "node server/index.js",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "reset-password": "node scripts/reset-password.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",
