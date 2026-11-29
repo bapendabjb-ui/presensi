@@ -61,10 +61,21 @@ if (MAX_PER_WINDOW) {
 }
 
 /* ------------------------------- Pembantu -------------------------------- */
+/**
+ * Event yang pendaftarannya masih terbuka. Dipakai untuk membuka halaman
+ * maupun memproses kiriman form — jadi tautan yang sudah tertutup juga
+ * menolak kiriman yang dibuat langsung tanpa halaman.
+ *
+ * Tertutup bila: pendaftaran mandiri "Tidak aktif", status event "Tidak
+ * aktif" / "Selesai", atau jadwalnya lewat — jam selesai acara, atau akhir
+ * hari tanggal mulai bila jam selesai kosong. Waktu dibandingkan oleh MySQL
+ * (NOW() mengikuti DB_TIMEZONE, mis. WITA), sama dengan zona waktu jadwal.
+ */
 async function findOpenEvent(token) {
   const event = await one(
     `SELECT id, name, description, location, starts_at, ends_at, status,
-            self_register, public_token, form_config
+            self_register, public_token, form_config,
+            COALESCE(ends_at, TIMESTAMP(DATE(starts_at), '23:59:59')) < NOW() AS lewat
        FROM events
       WHERE public_token = ? LIMIT 1`,
     [token]
@@ -73,8 +84,11 @@ async function findOpenEvent(token) {
   if (event.self_register === "off") {
     return { error: "Pendaftaran mandiri untuk event ini sedang ditutup." };
   }
-  if (event.status === "selesai") {
-    return { error: "Event ini sudah selesai." };
+  if (event.status === "nonaktif") {
+    return { error: "Pendaftaran untuk event ini sedang tidak aktif." };
+  }
+  if (event.status === "selesai" || Number(event.lewat) === 1) {
+    return { error: "Pendaftaran sudah ditutup karena acara telah selesai." };
   }
   return { event };
 }

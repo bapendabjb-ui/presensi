@@ -88,8 +88,17 @@
     );
   }
 
+  /** Pilihan status event di form event: [nilai, label]. */
+  const STATUS_EVENT = [
+    ["aktif", "Aktif"],
+    ["nonaktif", "Tidak aktif"],
+    ["draft", "Draft"],
+    ["selesai", "Selesai"],
+  ];
+
   const STATUS_BADGE = {
     aktif: '<span class="badge badge-live"><i data-lucide="radio" class="h-3 w-3"></i>Aktif</span>',
+    nonaktif: '<span class="badge badge-wait"><i data-lucide="circle-pause" class="h-3 w-3"></i>Tidak aktif</span>',
     draft: '<span class="badge badge-off"><i data-lucide="pencil-line" class="h-3 w-3"></i>Draft</span>',
     selesai: '<span class="badge badge-ok"><i data-lucide="check" class="h-3 w-3"></i>Selesai</span>',
   };
@@ -578,9 +587,9 @@
           '<div><label class="label" for="f-status">Status</label>' +
             selectWrap(
               '<select id="f-status" name="status" class="input">' +
-              ["aktif", "draft", "selesai"].map((s) =>
+              STATUS_EVENT.map(([s, label]) =>
                 '<option value="' + s + '"' + ((event?.status || "aktif") === s ? " selected" : "") + ">" +
-                s.charAt(0).toUpperCase() + s.slice(1) + "</option>"
+                label + "</option>"
               ).join("") + "</select>"
             ) +
           "</div>" +

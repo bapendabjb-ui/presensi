@@ -245,7 +245,11 @@ Endpoint ini terbuka untuk umum, jadi ada beberapa lapis pelindung:
   menangani orang yang tidak sengaja memindai QR dua kali.
 - **Umpan honeypot** — field tersembunyi yang biasanya diisi bot, tapi tidak terlihat
   manusia.
-- **Otomatis tertutup** bila status event `selesai` atau mode dikembalikan ke **Tidak aktif**.
+- **Otomatis tertutup** saat jam *Selesai* acara lewat (bila kosong: pukul 23.59 pada tanggal
+  mulai; event tanpa tanggal tetap terbuka), atau bila status event **Tidak aktif** / **Selesai**,
+  atau pendaftaran mandiri **Tidak aktif**. Penutupan berlaku di server — kiriman langsung tanpa
+  halaman juga ditolak. Status **Tidak aktif** dipakai untuk menutup sementara; kembalikan ke
+  **Aktif** untuk membuka lagi dengan tautan & QR yang sama.
 
 Token pendaftaran **tidak berubah** meskipun mode dimatikan lalu dinyalakan lagi —
 poster yang sudah terlanjur dicetak tetap berfungsi.

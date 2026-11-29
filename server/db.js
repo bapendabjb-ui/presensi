@@ -70,7 +70,7 @@ const SCHEMA = [
      location    VARCHAR(190) NULL,
      starts_at   DATETIME NULL,
      ends_at     DATETIME NULL,
-     status      ENUM('draft','aktif','selesai') NOT NULL DEFAULT 'aktif',
+     status      ENUM('draft','aktif','nonaktif','selesai') NOT NULL DEFAULT 'aktif',
      self_register ENUM('off','daftar','hadir') NOT NULL DEFAULT 'off',
      public_token  VARCHAR(32) NULL,
      form_config MEDIUMTEXT NULL,
@@ -193,11 +193,39 @@ async function hasColumn(table, column) {
   return Boolean(row);
 }
 
+/**
+ * Nilai ENUM yang ditambahkan setelah rilis awal. Kolomnya sudah ada, jadi
+ * yang diperiksa isi COLUMN_TYPE-nya, bukan keberadaan kolom.
+ */
+const ENUM_MIGRATIONS = [
+  {
+    table: "events",
+    column: "status",
+    value: "nonaktif",
+    ddl: `ALTER TABLE events
+            MODIFY COLUMN status ENUM('draft','aktif','nonaktif','selesai') NOT NULL DEFAULT 'aktif'`,
+  },
+];
+
+async function columnType(table, column) {
+  const row = await one(
+    `SELECT COLUMN_TYPE AS jenis FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1`,
+    [config.database, table, column]
+  );
+  return row ? String(row.jenis) : "";
+}
+
 async function migrate() {
   for (const { table, column, ddl } of MIGRATIONS) {
     if (await hasColumn(table, column)) continue;
     await pool.query(ddl);
     console.log(`  migrasi: ${table}.${column} ditambahkan`);
+  }
+  for (const { table, column, value, ddl } of ENUM_MIGRATIONS) {
+    if ((await columnType(table, column)).includes(`'${value}'`)) continue;
+    await pool.query(ddl);
+    console.log(`  migrasi: ${table}.${column} menerima '${value}'`);
   }
 }
 

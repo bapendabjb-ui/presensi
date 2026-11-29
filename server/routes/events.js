@@ -10,6 +10,8 @@ const router = Router();
 router.use(requireAuth);
 
 const SELF_MODES = ["off", "daftar", "hadir"];
+/** Status event. "nonaktif" = pendaftaran mandiri ditutup sementara oleh panitia. */
+const STATUSES = ["draft", "aktif", "nonaktif", "selesai"];
 
 /**
  * Token pendaftaran publik dibuat saat pendaftaran mandiri pertama kali
@@ -75,7 +77,7 @@ router.post("/", async (req, res) => {
       location?.trim() || null,
       toMysqlDate(starts_at),
       toMysqlDate(ends_at),
-      ["draft", "aktif", "selesai"].includes(status) ? status : "aktif",
+      STATUSES.includes(status) ? status : "aktif",
       color || "brand",
       mode,
       resolveToken(mode, null),
@@ -106,7 +108,7 @@ router.put("/:id", async (req, res) => {
       location?.trim() || null,
       toMysqlDate(starts_at),
       toMysqlDate(ends_at),
-      ["draft", "aktif", "selesai"].includes(status) ? status : existing.status,
+      STATUSES.includes(status) ? status : existing.status,
       color || existing.color,
       mode,
       resolveToken(mode, existing.public_token),
