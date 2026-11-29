@@ -58,7 +58,7 @@
       letter-spacing: -0.02em;
       overflow-wrap: anywhere;
     }
-    /* Nama acara panjang: judul diperkecil. Ukuran QR diatur fitQr() di bawah. */
+    /* Nama acara panjang: judul diperkecil. QR selalu 10 cm (lihat fitIsi() di bawah). */
     .sheet.panjang h1 { font-size: 25pt }
     .sheet .meta {
       display: flex;
@@ -114,7 +114,8 @@
       background: #fff;
       border-radius: 8mm;
     }
-    .sheet .qr img { display: block; width: var(--qr, 100mm); height: var(--qr, 100mm) }
+    /* Ukuran QR tetap 10 cm di semua gaya & kondisi. */
+    .sheet .qr img { display: block; width: 100mm; height: 100mm }
     .sheet .qr i {
       position: absolute;
       width: 15mm;
@@ -128,6 +129,22 @@
 
     /* Garis aksen di bawah judul (gaya Bingkai, Resmi Gelap, Meriah, Hitam Putih) */
     .sheet .accent { width: 24mm; height: 1.8mm; border-radius: 1mm; background: var(--brand); margin-top: 6mm; flex-shrink: 0 }
+
+    /* Isi terlalu banyak untuk satu lembar (nama/lokasi panjang): QR tetap 10 cm,
+       bagian lain yang dirapatkan bertahap, tingkat 1-4 (diatur fitIsi()). */
+    .sheet[data-rapat] .qr-area { padding-top: 4mm; gap: 4mm }
+    .sheet[data-rapat] .meta { margin-top: 4mm }
+    .sheet[data-rapat] .accent { margin-top: 4mm }
+    .sheet[data-rapat] .logo { margin-bottom: 5mm }
+    .sheet[data-rapat="2"] h1, .sheet[data-rapat="3"] h1, .sheet[data-rapat="4"] h1 { font-size: 23pt }
+    .sheet[data-rapat="2"] .logo, .sheet[data-rapat="3"] .logo, .sheet[data-rapat="4"] .logo { height: 20mm }
+    .sheet[data-rapat="3"] h1, .sheet[data-rapat="4"] h1 { font-size: 20pt }
+    .sheet[data-rapat="3"] .meta, .sheet[data-rapat="4"] .meta { font-size: 11pt }
+    .sheet[data-rapat="3"] .logo, .sheet[data-rapat="4"] .logo { height: 16mm }
+    .sheet[data-rapat="4"] h1 { font-size: 17pt }
+    .sheet[data-rapat="4"] .meta { font-size: 10pt; margin-top: 3mm }
+    .sheet[data-rapat="4"] .logo { height: 13mm; margin-bottom: 3mm }
+    .sheet[data-rapat="4"] .tautan { font-size: 13pt; padding: 2mm 5mm }
 
     /* ------------------------------- Gaya: Pita ------------------------------- */
     .gaya-pita .band {
@@ -418,16 +435,16 @@
 
           pemilih.value = gaya;
           localStorage.posterGaya = gaya;
-          fitQr();
+          fitIsi();
           fit();
         }
 
         /**
-         * QR sebesar mungkin, tetapi semua isi harus muat di satu lembar:
-         * mulai 100mm (10 cm), diperkecil 4mm sampai kartu QR / tautan tidak meluber
-         * (nama acara panjang, lokasi panjang, dsb.).
+         * QR selalu 10 cm. Bila isi tidak muat satu lembar (nama acara / lokasi
+         * panjang), yang dirapatkan bagian lain: jarak, judul, lambang, dan teks
+         * tanggal/lokasi — bertahap, tingkat 1 sampai 4 (lihat CSS data-rapat).
          */
-        function fitQr() {
+        function fitIsi() {
           const content = sheet.querySelector(".content");
           // Elemen paling bawah: tautan pendek bila ada, selain itu kartu QR.
           const kartu = content.querySelector(".tautan") || content.querySelector(".qr");
@@ -438,11 +455,9 @@
           const meluber = () =>
             kartu.offsetTop + kartu.offsetHeight >
             content.clientHeight - parseFloat(getComputedStyle(content).paddingBottom) + 0.5;
-          let mm = 100;
-          sheet.style.setProperty("--qr", mm + "mm");
-          while (meluber() && mm > 70) {
-            mm -= 4;
-            sheet.style.setProperty("--qr", mm + "mm");
+          delete sheet.dataset.rapat;
+          for (let tingkat = 1; tingkat <= 4 && meluber(); tingkat++) {
+            sheet.dataset.rapat = String(tingkat);
           }
         }
 
@@ -459,7 +474,7 @@
         const pilihan = new URLSearchParams(location.search).get("gaya") || localStorage.posterGaya;
         render(KODE_GAYA.includes(pilihan) ? pilihan : "pita");
         // Lebar baris judul bergantung pada font; ukur ulang setelah font termuat.
-        document.fonts.ready.then(() => { fitQr(); fit(); });
+        document.fonts.ready.then(() => { fitIsi(); fit(); });
         document.title = "Poster · " + event.name;
       } catch (err) {
         root.innerHTML = '<div class="card">' +
