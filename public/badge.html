@@ -46,7 +46,7 @@
   <script src="/js/ui.js"></script>
   <script>
     (async function () {
-      const { api, esc, fmtDate, emptyState } = window.UI;
+      const { appUrl, api, esc, fmtDate, emptyState } = window.UI;
       const id = location.pathname.split("/").pop();
       const root = document.getElementById("badge");
 
@@ -70,7 +70,7 @@
               "</div>" +
               '<div class="shrink-0 text-center">' +
                 '<div class="p-2.5 bg-white rounded-xl border line">' +
-                  '<img src="/api/participants/' + p.id + '/qr.png?size=360" alt="QR" class="h-32 w-32 block" />' +
+                  '<img src="' + appUrl("/api/participants/" + p.id + "/qr.png?size=360") + '" alt="QR" class="h-32 w-32 block" />' +
                 "</div>" +
                 '<p class="text-[13px] font-extrabold tracking-[0.1em] text-strong mt-2">' + esc(p.code) + "</p>" +
               "</div>" +

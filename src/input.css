@@ -3,6 +3,10 @@
 @source "../public";
 @source "../server";
 
+/* dark: mengikuti class .dark di <html> (diatur theme.js & skrip di <head>),
+   bukan setelan OS — supaya tombol tema juga mengganti warna utilitas dark:. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ============================================================
    Design tokens — minimalis, kontras tinggi, dual-mode
    ============================================================ */
@@ -168,6 +172,120 @@
   select.input { @apply pr-9 appearance-none }
 
   .label { @apply block text-[13px] font-semibold mb-1.5 text-strong }
+
+  /* Saklar on/off — <input type="checkbox" class="switch"> */
+  .switch {
+    @apply relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full
+           bg-zinc-300 transition-colors checked:bg-brand-600 dark:bg-zinc-600 dark:checked:bg-brand-500
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60
+           disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    height: 16px;
+    width: 16px;
+    border-radius: 9999px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    transition: transform 0.18s ease;
+  }
+  .switch:checked::after { transform: translateX(16px) }
+
+  /* Baris pilihan jawaban (radio / kotak centang) di form pendaftaran tamu */
+  .choice {
+    @apply flex items-center gap-3 rounded-xl border px-3.5 py-3 text-sm cursor-pointer transition
+           hover:bg-[var(--surface-hover)]
+           has-checked:border-brand-500 has-checked:bg-brand-500/8;
+    color: var(--text-strong);
+  }
+  .choice input { @apply h-4 w-4 shrink-0 accent-brand-600 }
+
+  /* ---------- Dropdown & pemilih tanggal custom (lihat ui.js) ---------- */
+  .select-trigger,
+  .date-trigger {
+    @apply relative inline-flex items-center text-left cursor-pointer pr-9 select-none;
+  }
+  .select-trigger.is-placeholder,
+  .date-trigger.is-placeholder { color: var(--text-muted) }
+  .select-trigger:disabled,
+  .date-trigger:disabled { @apply cursor-not-allowed opacity-60 }
+  .select-trigger.is-open,
+  .date-trigger.is-open { @apply border-brand-500 ring-4 ring-brand-500/12 }
+
+  .trigger-icon {
+    @apply absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none transition-transform;
+    color: var(--text-muted);
+  }
+  .select-trigger.is-open .trigger-icon { rotate: 180deg }
+
+  /* Semua label pilihan ditumpuk di satu sel grid: lebar tombol = pilihan
+     terpanjang (seperti <select> asli), tetapi hanya yang terpilih terlihat. */
+  .select-value { display: grid; flex: 1 1 auto; min-width: 0 }
+  .select-value > span {
+    grid-area: 1 / 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .select-value > .sizer { visibility: hidden }
+
+  .popover {
+    position: fixed;
+    z-index: 95;
+    background: var(--surface-card);
+    color: var(--text-strong);
+    border: 1px solid var(--line);
+    border-radius: 0.875rem;
+    box-shadow: var(--shadow-lift);
+    animation: popover-in 0.14s ease-out;
+  }
+  @keyframes popover-in {
+    from { opacity: 0; transform: translateY(-4px) }
+  }
+
+  .select-list { @apply max-h-72 overflow-y-auto p-1.5 }
+  .select-option {
+    @apply flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-left transition;
+  }
+  .select-option:hover,
+  .select-option:focus-visible { background: var(--surface-hover); outline: none }
+  .select-option.is-selected { @apply font-semibold text-brand-600 dark:text-brand-300 }
+  .select-option:disabled { @apply opacity-50 pointer-events-none }
+  .select-option svg { @apply h-4 w-4 shrink-0 }
+
+  .datepicker { @apply w-72 p-3 }
+  .dp-nav,
+  .dp-title {
+    @apply h-8 rounded-lg text-sm font-bold transition;
+  }
+  .dp-nav { @apply w-8 grid place-items-center }
+  .dp-nav svg { @apply h-4 w-4 }
+  .dp-nav:hover,
+  .dp-title:hover { background: var(--surface-hover) }
+  .dp-week { @apply grid grid-cols-7 text-center text-[11px] font-bold mb-1; color: var(--text-muted) }
+  .dp-day {
+    @apply h-9 rounded-lg text-[13px] font-medium tabular-nums transition
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500;
+  }
+  .dp-day:hover { background: var(--surface-hover) }
+  .dp-day.is-other { color: var(--text-muted); opacity: 0.55 }
+  .dp-day.is-today { @apply font-bold text-brand-600 dark:text-brand-300 ring-1 ring-inset ring-brand-500/60 }
+  .dp-day.is-selected { @apply bg-brand-600 text-white font-bold ring-0 hover:bg-brand-700 }
+  .dp-cell {
+    @apply h-11 rounded-lg text-[13px] font-semibold transition
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500;
+  }
+  .dp-cell:hover { background: var(--surface-hover) }
+  .dp-cell.is-selected { @apply bg-brand-600 text-white hover:bg-brand-700 }
+
+  /* Pesan galat di bawah satu field */
+  .field-error { @apply mt-1.5 text-[12px] font-medium text-rose-600 dark:text-rose-400 }
+  .has-error .input { @apply border-rose-500 }
+  .has-error .choice { @apply border-rose-300 dark:border-rose-500/50 }
 
   .badge {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1

@@ -1,4 +1,6 @@
 (function () {
+  // Awalan sub-folder (mis. "/presensi") dari server; halaman ini tidak memuat ui.js.
+  const BASE = document.querySelector('meta[name="base-path"]')?.content || "";
   const form = document.getElementById("form");
   const input = document.getElementById("password");
   const button = document.getElementById("submit");
@@ -40,7 +42,7 @@
     button.querySelector(".label-text").textContent = "Memeriksa…";
 
     try {
-      const res = await fetch("/api/login", {
+      const res = await fetch(BASE + "/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password: input.value }),
@@ -54,7 +56,10 @@
       }
 
       const next = new URLSearchParams(location.search).get("next");
-      location.href = next && next.startsWith("/") ? next : "/";
+      // Hanya path di situs ini. "//situs-lain" dan "/\situs-lain" dibaca browser
+      // sebagai alamat situs lain, jadi ditolak.
+      const aman = next && next.startsWith("/") && !/^\/[\/\\]/.test(next);
+      location.href = aman ? next : BASE + "/";
     } catch {
       showError("Tidak bisa menghubungi server.");
     } finally {

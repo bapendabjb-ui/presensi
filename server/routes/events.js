@@ -2,7 +2,9 @@ import { Router } from "express";
 import QRCode from "qrcode";
 import { all, one, run } from "../db.js";
 import { requireAuth } from "../auth.js";
+import { url } from "../base.js";
 import { slugify, toMysqlDate, makeToken } from "../util.js";
+import { parseConfig, sanitizeConfig, FormError } from "../form.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -114,6 +116,48 @@ router.put("/:id", async (req, res) => {
   res.json(await one(`${STATS} WHERE e.id = ?`, [req.params.id]));
 });
 
+/* ------------------------- Susunan form pendaftaran ------------------------- */
+router.get("/:id/form", async (req, res) => {
+  const event = await one(
+    `SELECT id, name, self_register, public_token, form_config FROM events WHERE id = ?`,
+    [req.params.id]
+  );
+  if (!event) return res.status(404).json({ error: "Event tidak ditemukan." });
+
+  const { jawaban } = await one(
+    "SELECT COUNT(*) AS jawaban FROM participants WHERE event_id = ? AND answers IS NOT NULL",
+    [event.id]
+  );
+
+  res.json({
+    event: {
+      id: event.id,
+      name: event.name,
+      self_register: event.self_register,
+      public_token: event.public_token,
+    },
+    config: parseConfig(event.form_config),
+    jawaban: Number(jawaban) || 0,
+  });
+});
+
+router.put("/:id/form", async (req, res) => {
+  let config;
+  try {
+    config = sanitizeConfig(req.body);
+  } catch (err) {
+    if (err instanceof FormError) return res.status(400).json({ error: err.message, field: err.field });
+    throw err;
+  }
+
+  const result = await run("UPDATE events SET form_config = ? WHERE id = ?", [
+    JSON.stringify(config),
+    req.params.id,
+  ]);
+  if (!result.affectedRows) return res.status(404).json({ error: "Event tidak ditemukan." });
+  res.json({ ok: true, config });
+});
+
 /**
  * QR berisi tautan pendaftaran mandiri — untuk poster di pintu masuk.
  * Isinya URL penuh, jadi kamera bawaan HP bisa langsung membukanya.
@@ -127,7 +171,7 @@ router.get("/:id/register-qr.png", async (req, res) => {
   const origin = `${req.protocol}://${req.get("host")}`;
   const size = Math.min(1200, Math.max(160, Number(req.query.size) || 480));
 
-  const png = await QRCode.toBuffer(`${origin}/daftar/${event.public_token}`, {
+  const png = await QRCode.toBuffer(`${origin}${url("/daftar/")}${event.public_token}`, {
     width: size,
     margin: 1,
     errorCorrectionLevel: "M", // toleran terhadap cetakan yang sedikit kotor

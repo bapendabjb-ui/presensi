@@ -29,7 +29,6 @@
       <div class="ml-auto flex items-center gap-2">
         <div class="relative">
           <select id="event" class="input h-9 w-auto max-w-[220px] text-[13px] pr-9"></select>
-          <i data-lucide="chevron-down" class="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none"></i>
         </div>
         <button id="fullscreen" class="btn btn-ghost btn-icon" title="Layar penuh">
           <i data-lucide="maximize" class="h-[18px] w-[18px]"></i>
@@ -118,8 +117,8 @@
 
         <!-- Input manual -->
         <form id="form" class="shrink-0 border-t line surface p-4 flex gap-2">
-          <input id="code" class="input h-12 font-bold tracking-[0.16em] uppercase text-center"
-                 placeholder="KETIK KODE PESERTA" autocomplete="off" autofocus />
+          <input id="code" class="input h-12 font-bold tracking-[0.16em] uppercase text-center placeholder:normal-case placeholder:tracking-normal placeholder:font-semibold"
+                 placeholder="Ketik kode peserta" autocomplete="off" autofocus />
           <button class="btn btn-primary h-12 px-5 shrink-0">
             <i data-lucide="corner-down-left" class="h-[18px] w-[18px]"></i>
           </button>

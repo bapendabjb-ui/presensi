@@ -18,6 +18,7 @@ proses build, jadi aplikasi tetap jalan meski jaringan terbatas.
 | **Event** | Buat/ubah/hapus event, status draft–aktif–selesai, jadwal & lokasi, progres kehadiran |
 | **Peserta** | Tabel dengan pencarian & filter, tambah/ubah/hapus, impor CSV massal, kode QR unik otomatis |
 | **Pendaftaran mandiri** | QR publik per event — pengunjung memindai dengan HP, isi form, langsung jadi peserta. Poster A4 siap cetak |
+| **Form pendaftaran custom** | Susun pertanyaan per event ala Google Form: teks singkat/panjang, pilihan ganda, kotak centang, dropdown, tanggal, dan tanda tangan di layar HP. Jawaban masuk ke laporan, cetak, dan CSV |
 | **Check-in** | Pindai QR lewat kamera, input kode manual, dukungan barcode scanner USB, batalkan salah scan |
 | **Mode Kiosk** | Layar penuh untuk meja registrasi: bingkai pindai, umpan balik besar, nada & getar, statistik langsung |
 | **Laporan** | Rekap per event, rincian per tipe tiket, ekspor CSV, halaman cetak dengan kolom tanda tangan |
@@ -91,12 +92,37 @@ produksi, jalankan `railway run npm run seed`.
 
 ---
 
+## Deploy ke server kantor (aaPanel)
+
+Aplikasi bisa dipasang di sub-folder server aaPanel kantor, berdampingan dengan SIP dan
+EPBB: `http://36.91.46.42/presensi`. Satu perintah di Terminal aaPanel menyiapkan `.env`,
+database, build, dan PM2:
+
+```bash
+cd /www/wwwroot && { [ -d presensi ] || git clone https://github.com/bapendabjb-ui/presensi.git presensi; } && cd presensi && git pull --ff-only && bash deploy/pasang.sh
+```
+
+Setelah itu, satu blok Nginx perlu ditambahkan. Panduan lengkap, termasuk batasan kamera di
+alamat `http://`: **[docs/deploy-server-kantor.md](docs/deploy-server-kantor.md)**.
+
+### Variabel opsional
+
+| Variabel | Contoh | Fungsi |
+|---|---|---|
+| `BASE_PATH` | `/presensi` | Pasang di sub-folder. Semua halaman, aset, API, dan cookie ikut berawalan ini. Kosong = akar domain |
+| `HOST` | `127.0.0.1` | Alamat yang didengarkan. `127.0.0.1` = hanya lewat reverse proxy |
+| `DB_TIMEZONE` | `+08:00` | Zona waktu sesi MySQL. Menentukan jam check-in yang tercatat dan batas "hadir hari ini" |
+| `REGISTER_LIMIT` | `60` | Batas pendaftaran mandiri per 10 menit per IP. Kosong = tanpa batas (bawaan) |
+
+---
+
 ## Struktur proyek
 
 ```
 server/
   index.js              Express app, static, routing halaman
   env.js                Pemuat .env tanpa dependensi
+  base.js               BASE_PATH — awalan alamat bila dipasang di sub-folder
   db.js                 Koneksi MySQL + skema (auto-migrate)
   auth.js               Sesi cookie bertanda tangan HMAC
   util.js               Kode peserta, slug, parser & penulis CSV
@@ -104,7 +130,7 @@ server/
     events.js           CRUD event + agregat peserta/hadir
     participants.js     CRUD peserta, impor CSV, QR PNG
     checkin.js          Proses scan, batalkan, riwayat
-    public.js           Pendaftaran mandiri (publik, rate-limited)
+    public.js           Pendaftaran mandiri (publik)
     reports.js          Ringkasan, tren, rincian, ekspor CSV
 src/input.css           Design token & komponen Tailwind v4
 public/
@@ -114,7 +140,10 @@ public/
   report.html           Pratinjau cetak laporan
   badge.html            Badge peserta siap cetak
   register.html         Pendaftaran mandiri (dibuka pengunjung dari HP)
-  poster.html           Poster QR pendaftaran, siap cetak A4
+  poster.html           Poster QR pendaftaran, siap cetak A4 — 8 gaya: Pita, Bingkai, Gelap,
+                        Resmi, Resmi Gelap, Merah Putih, Meriah, Hitam Putih
+  img/lambang.webp      Lambang Kota Banjarbaru di poster & laporan cetak — ganti berkas
+                        ini (nama sama) untuk memakai lambang lain
   js/
     ui.js               API client, format, toast, modal, grafik SVG
     app.js              Router + seluruh tampilan panel
@@ -125,6 +154,12 @@ public/
 scripts/
   copy-vendor.js        Salin lucide & jsQR ke public/vendor
   seed.js               Data contoh
+deploy/
+  pasang.sh             Pemasangan pertama di server kantor (.env, database, PM2)
+  perbarui.sh           Tarik kode terbaru, build, reload
+  ecosystem.config.cjs  Konfigurasi PM2
+docs/
+  deploy-server-kantor.md  Panduan aaPanel langkah demi langkah
 ```
 
 ---
@@ -142,12 +177,41 @@ langsung terdaftar sebagai peserta.
 
    | Mode | Perilaku |
    |---|---|
-   | **Tutup** | Hanya panitia yang bisa mendaftarkan peserta (bawaan) |
-   | **Daftar + langsung hadir** | Pengunjung terdaftar **dan** langsung tercatat hadir — untuk QR yang dipasang di lokasi acara |
+   | **Tidak aktif** | Hanya panitia yang bisa mendaftarkan peserta (bawaan) |
+   | **Daftar dan langsung hadir** | Pengunjung terdaftar **dan** langsung tercatat hadir — untuk QR yang dipasang di lokasi acara |
    | **Daftar saja** | Pengunjung terdaftar, tetapi kehadirannya masih perlu di-scan terpisah saat masuk — untuk pra-pendaftaran sebelum hari-H |
 
 3. Simpan. Kartu event kini punya tombol **QR** — klik untuk melihat tautan,
    menyalinnya, atau mencetak **poster A4** yang siap ditempel di pintu masuk.
+
+### Menyusun pertanyaan form
+
+Klik ikon **daftar centang** pada kartu event (atau **Atur form** di jendela QR) untuk membuka
+penyusun form. Nama, Email, Nomor Telepon, dan Alamat selalu ada di bagian atas form:
+
+| Pertanyaan bawaan | Bisa diatur |
+|---|---|
+| Nama lengkap | Selalu wajib |
+| Email | Saklar **Wajib** (bawaan: tidak wajib) |
+| Nomor Telepon | Saklar **Wajib** (bawaan: wajib) |
+| Alamat | Judul bisa diganti (mis. “Asal sekolah”), saklar **Tampilkan** dan **Wajib** |
+
+Email/nomor telepon yang diisi tamu dipakai mengenali tamu yang memindai QR dua kali. Bila
+keduanya dibuat tidak wajib dan tamu mengosongkannya, pindai ulang akan tercatat sebagai tamu
+baru. Di bawah pertanyaan bawaan, tambahkan hingga 30 pertanyaan:
+
+| Jenis | Keterangan |
+|---|---|
+| Teks singkat / Teks panjang | Isian bebas, mis. Jabatan, Keperluan |
+| Pilihan ganda / Dropdown | Pilih satu dari daftar |
+| Kotak centang | Boleh pilih lebih dari satu |
+| Tanggal | Pemilih tanggal bawaan HP |
+| Tanda tangan | Tamu menggambar dengan jari; gambarnya otomatis mengisi kolom tanda tangan di laporan cetak |
+
+Tiap pertanyaan bisa dijadikan wajib, diberi keterangan, diurutkan, dan diduplikat. Jawaban
+tampil di menu **Laporan** (di bawah nama tamu), di tombol **Lihat jawaban** pada tabel peserta,
+dan menjadi satu kolom per pertanyaan di ekspor CSV. Tamu yang memindai ulang dengan email atau
+nomor telepon yang sama tidak tercatat ganda, dan jawaban pertamanya tidak tertimpa.
 
 ### Yang dilihat pengunjung
 
@@ -162,13 +226,15 @@ Endpoint ini terbuka untuk umum, jadi ada beberapa lapis pelindung:
 - **Tautan tak bisa ditebak** — tiap event memakai token acak 128-bit, bukan nomor
   urut atau slug. Orang tidak bisa menemukan halaman pendaftaran event lain dengan
   menerka URL.
-- **Batas laju** — maksimal 12 pendaftaran per 10 menit per alamat IP.
+- **Tanpa batas laju (bawaan)** — tamu di satu Wi-Fi terlihat sebagai satu IP, jadi batas per IP
+  akan menolak tamu sungguhan. Bila tautan tersebar dan disalahgunakan, nyalakan dengan
+  `REGISTER_LIMIT=60` di `.env` (maksimal 60 pendaftaran per 10 menit per IP).
 - **Anti-duplikat** — pendaftar dengan email atau nomor telepon yang sama pada event
   yang sama dikembalikan ke kode lamanya, tidak dibuatkan baris baru. Ini juga yang
   menangani orang yang tidak sengaja memindai QR dua kali.
 - **Umpan honeypot** — field tersembunyi yang biasanya diisi bot, tapi tidak terlihat
   manusia.
-- **Otomatis tertutup** bila status event `selesai` atau mode dikembalikan ke `off`.
+- **Otomatis tertutup** bila status event `selesai` atau mode dikembalikan ke **Tidak aktif**.
 
 Token pendaftaran **tidak berubah** meskipun mode dimatikan lalu dinyalakan lagi —
 poster yang sudah terlanjur dicetak tetap berfungsi.
@@ -184,9 +250,9 @@ Baris pertama adalah header. Hanya kolom **nama** yang wajib; pemisah koma maupu
 titik koma sama-sama dikenali.
 
 ```csv
-nama,email,telepon,instansi,tipe
-Budi Santoso,budi@email.com,081234567890,PT Nusantara,VIP
-"Wijaya, Ahmad",ahmad@email.com,081298765432,"PT Maju, Tbk",Reguler
+nama,email,telepon,alamat,tipe
+Budi Santoso,budi@email.com,081234567890,Jl. Merdeka No. 10 Banjarbaru,VIP
+"Wijaya, Ahmad",ahmad@email.com,081298765432,"Jl. Ahmad Yani Km 33, Banjarbaru",Reguler
 ```
 
 Nama kolom yang dikenali otomatis:
@@ -195,8 +261,8 @@ Nama kolom yang dikenali otomatis:
 |---|---|
 | nama | `nama`, `name`, `nama peserta`, `nama lengkap`, `fullname` |
 | email | `email`, `e-mail`, `surel` |
-| telepon | `phone`, `telepon`, `no hp`, `hp`, `whatsapp`, `wa`, `telp` |
-| instansi | `org`, `instansi`, `organisasi`, `perusahaan`, `asal`, `company` |
+| telepon | `phone`, `telepon`, `nomor telepon`, `no telepon`, `no hp`, `hp`, `whatsapp`, `wa`, `telp` |
+| alamat | `alamat`, `address`, `org`, `instansi`, `organisasi`, `perusahaan`, `asal`, `company` |
 | tipe tiket | `tipe`, `tipe tiket`, `kategori`, `ticket`, `jenis` |
 | catatan | `note`, `catatan`, `keterangan` |
 

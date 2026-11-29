@@ -5,25 +5,33 @@
    ============================================================ */
 import { Router } from "express";
 import QRCode from "qrcode";
-import { one, run } from "../db.js";
+import { one, pool } from "../db.js";
 import { makeCode } from "../util.js";
+import { parseConfig, parseAnswers, validateAnswers, FormError } from "../form.js";
 
 const router = Router();
 
-/* ------------------------- Pembatas laju sederhana ------------------------- */
+/* ------------------------- Pembatas laju (opsional) ------------------------- */
 /**
- * Penyimpanan di memori sudah memadai: batasnya hanya perlu menahan spam
- * ringan, dan kalau proses restart, jendela hitungnya wajar untuk direset.
+ * Bawaan: TANPA batas. Di acara, banyak tamu tersambung ke Wi-Fi yang sama
+ * (atau berbagi IP operator seluler), sehingga terlihat sebagai satu IP —
+ * batas per IP akan menolak tamu sungguhan.
+ *
+ * Bila tautan pendaftaran tersebar dan mulai disalahgunakan, nyalakan lewat
+ * .env, mis. REGISTER_LIMIT=60 (maksimal 60 pendaftaran per 10 menit per IP),
+ * lalu reload aplikasi. Hitungan disimpan di memori proses.
  */
-const hits = new Map();
+const MAX_PER_WINDOW = Math.max(0, Math.floor(Number(process.env.REGISTER_LIMIT) || 0));
 const WINDOW_MS = 10 * 60 * 1000; // 10 menit
-const MAX_PER_WINDOW = 12;
+const hits = new Map();
 
 function clientIp(req) {
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
 function rateLimit(req, res, next) {
+  if (!MAX_PER_WINDOW) return next();
+
   const key = clientIp(req);
   const now = Date.now();
   const entry = hits.get(key);
@@ -45,16 +53,18 @@ function rateLimit(req, res, next) {
 }
 
 // Buang entri kedaluwarsa supaya Map tidak tumbuh terus di acara panjang.
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, entry] of hits) if (now > entry.resetAt) hits.delete(key);
-}, WINDOW_MS).unref();
+if (MAX_PER_WINDOW) {
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of hits) if (now > entry.resetAt) hits.delete(key);
+  }, WINDOW_MS).unref();
+}
 
 /* ------------------------------- Pembantu -------------------------------- */
 async function findOpenEvent(token) {
   const event = await one(
     `SELECT id, name, description, location, starts_at, ends_at, status,
-            self_register, public_token
+            self_register, public_token, form_config
        FROM events
       WHERE public_token = ? LIMIT 1`,
     [token]
@@ -91,6 +101,7 @@ router.get("/event/:token", async (req, res) => {
     starts_at: event.starts_at,
     ends_at: event.ends_at,
     mode: event.self_register, // "daftar" | "hadir"
+    form: parseConfig(event.form_config),
   });
 });
 
@@ -102,85 +113,122 @@ router.post("/register/:token", rateLimit, async (req, res) => {
   // Umpan honeypot: bot mengisi semua field, manusia tidak melihat yang ini.
   if (req.body?.website) return res.status(400).json({ error: "Pendaftaran ditolak." });
 
+  const config = parseConfig(event.form_config);
   const name = String(req.body?.name ?? "").trim();
   const email = String(req.body?.email ?? "").trim();
   const phone = String(req.body?.phone ?? "").trim();
-  const org = String(req.body?.org ?? "").trim();
+  const org = config.org.show ? String(req.body?.org ?? "").trim() : "";
 
-  if (name.length < 3) {
-    return res.status(400).json({ error: "Nama minimal 3 huruf." });
-  }
-  if (name.length > 180) {
-    return res.status(400).json({ error: "Nama terlalu panjang." });
-  }
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-    return res.status(400).json({ error: "Format email tidak valid." });
-  }
-  if (!email && !phone) {
-    return res.status(400).json({ error: "Isi email atau nomor telepon sebagai kontak." });
-  }
+  const tolak = (message, field) => res.status(400).json({ error: message, field });
 
-  /* Pendaftar berulang: kembalikan data lama, jangan bikin baris kembar.
-     Ini juga yang menangani orang yang memindai QR dua kali. */
-  let participant = null;
-  if (email) {
-    participant = await one(
-      "SELECT * FROM participants WHERE event_id = ? AND email = ? LIMIT 1",
-      [event.id, email]
-    );
-  }
-  if (!participant && phone) {
-    participant = await one(
-      "SELECT * FROM participants WHERE event_id = ? AND phone = ? LIMIT 1",
-      [event.id, phone]
-    );
-  }
+  if (name.length < 3) return tolak("Nama minimal 3 huruf.", "name");
+  if (name.length > 180) return tolak("Nama terlalu panjang.", "name");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return tolak("Format email tidak valid.", "email");
+  if (email.length > 190) return tolak("Email terlalu panjang.", "email");
+  if (phone.length > 40) return tolak("Nomor telepon terlalu panjang.", "phone");
+  if (config.email.required && !email) return tolak("Email wajib diisi.", "email");
+  if (config.phone.required && !phone) return tolak("Nomor telepon wajib diisi.", "phone");
+  if (config.org.required && !org) return tolak(`"${config.org.label}" wajib diisi.`, "org");
+  if (org.length > 190) return tolak(`"${config.org.label}" terlalu panjang.`, "org");
 
-  let sudahTerdaftar = Boolean(participant);
-
-  if (!participant) {
-    const { insertId } = await run(
-      `INSERT INTO participants (event_id, code, name, email, phone, org, ticket_type, source)
-       VALUES (?, ?, ?, ?, ?, ?, 'Reguler', 'mandiri')`,
-      [event.id, await uniqueCode(), name, email || null, phone || null, org || null]
-    );
-    participant = await one("SELECT * FROM participants WHERE id = ?", [insertId]);
+  let jawaban;
+  try {
+    jawaban = validateAnswers(config, req.body?.answers);
+  } catch (err) {
+    if (err instanceof FormError) return tolak(err.message, err.field);
+    throw err;
   }
+  const adaJawaban = Object.keys(jawaban.answers).length > 0;
 
-  /* Mode "hadir": pendaftaran sekaligus mencatat kehadiran. */
-  let checkin = null;
-  if (event.self_register === "hadir") {
-    const existing = await one(
-      "SELECT checked_in_at FROM checkins WHERE participant_id = ? LIMIT 1",
-      [participant.id]
-    );
-    if (existing) {
-      checkin = { at: existing.checked_in_at, baru: false };
-    } else {
-      await run(
-        `INSERT INTO checkins (participant_id, event_id, method, operator)
-         VALUES (?, ?, 'manual', 'Pendaftaran mandiri')`,
-        [participant.id, event.id]
+  /* Peserta, jawaban, tanda tangan, dan check-in disimpan sekaligus:
+     bila salah satu gagal, tidak ada yang tertinggal setengah jadi. */
+  const conn = await pool.getConnection();
+  try {
+    const q = async (sql, params) => (await conn.query(sql, params))[0];
+    await conn.beginTransaction();
+
+    /* Pendaftar berulang: kembalikan data lama, jangan bikin baris kembar.
+       Ini juga yang menangani orang yang memindai QR dua kali. */
+    let participant = null;
+    if (email) {
+      [participant] = await q(
+        "SELECT * FROM participants WHERE event_id = ? AND email = ? LIMIT 1 FOR UPDATE",
+        [event.id, email]
       );
-      const fresh = await one(
+    }
+    if (!participant && phone) {
+      [participant] = await q(
+        "SELECT * FROM participants WHERE event_id = ? AND phone = ? LIMIT 1 FOR UPDATE",
+        [event.id, phone]
+      );
+    }
+
+    const sudahTerdaftar = Boolean(participant);
+
+    if (!participant) {
+      const { insertId } = await q(
+        `INSERT INTO participants (event_id, code, name, email, phone, org, ticket_type, source, answers)
+         VALUES (?, ?, ?, ?, ?, ?, 'Reguler', 'mandiri', ?)`,
+        [event.id, await uniqueCode(), name, email || null, phone || null, org || null,
+         adaJawaban ? JSON.stringify(jawaban.answers) : null]
+      );
+      [participant] = await q("SELECT * FROM participants WHERE id = ?", [insertId]);
+    } else if (adaJawaban) {
+      // Sudah terdaftar (mis. diimpor panitia): jawaban baru hanya mengisi yang
+      // masih kosong, tidak menimpa jawaban yang sudah ada.
+      const gabungan = { ...jawaban.answers, ...parseAnswers(participant.answers) };
+      await q("UPDATE participants SET answers = ? WHERE id = ?", [JSON.stringify(gabungan), participant.id]);
+    }
+
+    for (const s of jawaban.signatures) {
+      await q(
+        "INSERT IGNORE INTO signatures (participant_id, field_id, image) VALUES (?, ?, ?)",
+        [participant.id, s.fieldId, s.image]
+      );
+    }
+
+    /* Mode "hadir": pendaftaran sekaligus mencatat kehadiran. */
+    let checkin = null;
+    if (event.self_register === "hadir") {
+      const [existing] = await q(
         "SELECT checked_in_at FROM checkins WHERE participant_id = ? LIMIT 1",
         [participant.id]
       );
-      checkin = { at: fresh?.checked_in_at, baru: true };
+      if (existing) {
+        checkin = { at: existing.checked_in_at, baru: false };
+      } else {
+        await q(
+          `INSERT INTO checkins (participant_id, event_id, method, operator)
+           VALUES (?, ?, 'manual', 'Pendaftaran mandiri')`,
+          [participant.id, event.id]
+        );
+        const [fresh] = await q(
+          "SELECT checked_in_at FROM checkins WHERE participant_id = ? LIMIT 1",
+          [participant.id]
+        );
+        checkin = { at: fresh?.checked_in_at, baru: true };
+      }
     }
-  }
 
-  res.status(201).json({
-    sudahTerdaftar,
-    participant: {
-      name: participant.name,
-      code: participant.code,
-      org: participant.org,
-      ticket_type: participant.ticket_type,
-    },
-    event: { name: event.name, location: event.location, starts_at: event.starts_at },
-    checkin,
-  });
+    await conn.commit();
+
+    res.status(201).json({
+      sudahTerdaftar,
+      participant: {
+        name: participant.name,
+        code: participant.code,
+        org: participant.org,
+        ticket_type: participant.ticket_type,
+      },
+      event: { name: event.name, location: event.location, starts_at: event.starts_at },
+      checkin,
+    });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    throw err;
+  } finally {
+    conn.release();
+  }
 });
 
 /* --------------------- QR pribadi peserta (berdasar kode) ------------------ */

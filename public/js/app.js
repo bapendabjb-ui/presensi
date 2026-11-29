@@ -3,7 +3,7 @@
    ============================================================ */
 (function () {
   const {
-    api, esc, toast, modal, confirmDialog,
+    appUrl, api, esc, toast, modal, confirmDialog, answerText, answerLines, signatureUrl,
     fmtDate, fmtTime, fmtDayLong, fmtRelative, fmtNumber,
     initials, avatarTone, areaChart, progressRing, animateRings, emptyState,
   } = window.UI;
@@ -14,6 +14,12 @@
 
   /** Cache event agar dropdown filter tidak memanggil API berulang kali. */
   const store = { events: [], eventId: localStorage.lastEventId || "" };
+
+  /**
+   * Dipasang halaman yang bisa punya perubahan belum tersimpan (form builder):
+   * fungsi yang mengembalikan true bila ada. Diperiksa router & beforeunload.
+   */
+  let unsavedChanges = null;
 
   async function loadEvents(force = false) {
     if (force || !store.events.length) store.events = await api.get("/api/events");
@@ -110,12 +116,9 @@
     );
   }
 
-  /** Ikon chevron untuk select — dibungkus supaya panah tetap terlihat. */
+  /** Pembungkus select. Panah & daftar pilihannya digambar dropdown custom di ui.js. */
   function selectWrap(inner) {
-    return (
-      '<div class="relative">' + inner +
-      '<i data-lucide="chevron-down" class="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none"></i></div>'
-    );
+    return '<div class="relative">' + inner + "</div>";
   }
 
   /* ================================================================
@@ -294,20 +297,26 @@
       updateCounts();
 
       view.innerHTML =
-        '<div class="flex flex-wrap items-center gap-3 mb-5">' +
-          '<div class="mr-auto min-w-[200px]">' +
-            '<h2 class="text-xl font-extrabold">Daftar event</h2>' +
-            '<p class="text-sm text-muted mt-0.5">' + events.length + " event terdaftar</p>" +
+        '<div id="events-page">' +
+          '<div class="flex flex-wrap items-center gap-3 mb-5">' +
+            '<div class="mr-auto min-w-[200px]">' +
+              '<h2 class="text-xl font-extrabold">Daftar event</h2>' +
+              '<p class="text-sm text-muted mt-0.5">' + events.length + " event terdaftar</p>" +
+            "</div>" +
+            '<div class="relative flex-1 min-w-[200px] max-w-xs">' +
+              '<i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none"></i>' +
+              '<input id="q" class="input pl-10" placeholder="Cari event…" />' +
+            "</div>" +
+            '<button id="new" class="btn btn-primary"><i data-lucide="plus" class="h-4 w-4"></i> Event baru</button>' +
           "</div>" +
-          '<div class="relative flex-1 min-w-[200px] max-w-xs">' +
-            '<i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none"></i>' +
-            '<input id="q" class="input pl-10" placeholder="Cari event…" />' +
-          "</div>" +
-          '<button id="new" class="btn btn-primary"><i data-lucide="plus" class="h-4 w-4"></i> Event baru</button>' +
-        "</div>" +
-        '<div id="grid" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"></div>';
+          '<div id="grid" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"></div>' +
+        "</div>";
 
       const grid = document.getElementById("grid");
+      // Listener dipasang di elemen halaman ini, bukan di #view yang tetap ada:
+      // di #view, setiap kunjungan ke halaman Event menambah satu listener lagi,
+      // sehingga satu klik "Ubah" bisa membuka beberapa modal sekaligus.
+      const page = document.getElementById("events-page");
 
       function paint(list) {
         grid.innerHTML = list.length
@@ -331,7 +340,7 @@
         ));
       });
 
-      view.addEventListener("click", async (e) => {
+      page.addEventListener("click", async (e) => {
         if (e.target.closest("#new, [data-new]")) return openEventForm();
         const card = e.target.closest("[data-event]");
         if (!card) return;
@@ -372,7 +381,7 @@
             (STATUS_BADGE[e.status] || "") +
             (e.self_register && e.self_register !== "off"
               ? '<span class="badge badge-ok"><i data-lucide="qr-code" class="h-3 w-3"></i>' +
-                (e.self_register === "hadir" ? "Daftar mandiri + hadir" : "Daftar mandiri") + "</span>"
+                (e.self_register === "hadir" ? "Daftar dan hadir" : "Daftar mandiri") + "</span>"
               : "") +
           "</div>" +
           '<div class="flex gap-0.5 -mr-1.5 -mt-1 shrink-0">' +
@@ -415,6 +424,8 @@
             '<i data-lucide="users" class="h-4 w-4"></i> Peserta</a>' +
           '<a href="#/reports?event=' + e.id + '" class="btn btn-outline btn-sm flex-1">' +
             '<i data-lucide="clipboard-list" class="h-4 w-4"></i> Laporan</a>' +
+          '<a href="#/form?event=' + e.id + '" class="btn btn-outline btn-sm" title="Atur form pendaftaran">' +
+            '<i data-lucide="list-checks" class="h-4 w-4"></i></a>' +
           (e.self_register && e.self_register !== "off"
             ? '<button data-public class="btn btn-outline btn-sm" title="QR pendaftaran mandiri">' +
               '<i data-lucide="qr-code" class="h-4 w-4"></i></button>'
@@ -424,36 +435,40 @@
     );
   }
 
-  const SELF_LABEL = {
-    hadir: "Daftar + langsung hadir",
-    daftar: "Daftar saja",
-  };
+  /** Pilihan pendaftaran mandiri — dipakai dropdown di form event & label di jendela QR. */
+  const SELF_MODES = [
+    ["off", "Tidak aktif"],
+    ["hadir", "Daftar dan langsung hadir"],
+    ["daftar", "Daftar saja"],
+  ];
+  const SELF_LABEL = Object.fromEntries(SELF_MODES);
 
   /** Panel berisi tautan & QR pendaftaran mandiri untuk dipasang di lokasi. */
   function openPublicLink(event) {
-    const url = location.origin + "/daftar/" + event.public_token;
+    const url = location.origin + appUrl("/daftar/" + event.public_token);
 
     return modal({
       title: "QR pendaftaran mandiri",
       subtitle: event.name,
       size: "md",
       body:
-        '<div class="text-center">' +
+        // Kolom: label mode -> QR -> tautan, semuanya di tengah dan bertumpuk.
+        '<div class="flex flex-col items-center text-center">' +
           '<span class="badge badge-live">' + esc(SELF_LABEL[event.self_register] || "") + "</span>" +
 
-          '<div class="mt-5 inline-block p-4 bg-white rounded-2xl border line">' +
-            '<img src="/api/events/' + event.id + '/register-qr.png?size=440" ' +
+          '<div class="mt-4 p-4 bg-white rounded-2xl border line">' +
+            '<img src="' + appUrl("/api/events/" + event.id + "/register-qr.png?size=440") + '" ' +
               'alt="QR pendaftaran" class="h-52 w-52 block" />' +
           "</div>" +
 
           '<p class="mt-5 text-[11px] font-bold uppercase tracking-wider text-muted">Tautan pendaftaran</p>' +
-          '<div class="mt-2 flex gap-2">' +
-            '<input id="pub-url" class="input text-[12px] text-center" readonly value="' + esc(url) + '" />' +
-            '<button id="pub-copy" class="btn btn-outline shrink-0" title="Salin tautan">' +
+          '<div class="mt-2 flex gap-2 w-full">' +
+            '<input id="pub-url" class="input text-[12px]" readonly aria-label="Tautan pendaftaran" value="' + esc(url) + '" />' +
+            '<button id="pub-copy" class="btn btn-outline shrink-0" title="Salin tautan" aria-label="Salin tautan">' +
               '<i data-lucide="copy" class="h-4 w-4"></i></button>' +
           "</div>" +
 
-          '<div class="mt-5 rounded-xl surface-sunken p-4 flex gap-3 text-left">' +
+          '<div class="mt-5 w-full rounded-xl surface-sunken p-4 flex gap-3 text-left">' +
             '<i data-lucide="info" class="h-4 w-4 text-brand-500 shrink-0 mt-0.5"></i>' +
             '<p class="text-[12px] leading-relaxed text-muted">' +
               (event.self_register === "hadir"
@@ -464,7 +479,9 @@
         "</div>",
       footer:
         '<button data-close class="btn btn-outline">Tutup</button>' +
-        '<a href="/poster/' + event.id + '" target="_blank" class="btn btn-primary">' +
+        '<a href="#/form?event=' + event.id + '" data-close class="btn btn-outline">' +
+          '<i data-lucide="list-checks" class="h-4 w-4"></i> Atur form</a>' +
+        '<a href="' + appUrl("/poster/" + event.id) + '" target="_blank" class="btn btn-primary">' +
           '<i data-lucide="printer" class="h-4 w-4"></i> Cetak poster A4</a>',
       onMount(wrap) {
         wrap.querySelector("#pub-copy").addEventListener("click", async () => {
@@ -488,10 +505,9 @@
 
   async function openEventForm(event = null) {
     const editing = Boolean(event);
-    const field = (label, name, attrs, hint) =>
+    const field = (label, name, attrs) =>
       '<div><label class="label" for="f-' + name + '">' + label + "</label>" +
-      '<input id="f-' + name + '" name="' + name + '" class="input" ' + attrs + " />" +
-      (hint ? '<p class="text-[11px] text-muted mt-1.5">' + hint + "</p>" : "") + "</div>";
+      '<input id="f-' + name + '" name="' + name + '" class="input" ' + attrs + " /></div>";
 
     await modal({
       title: editing ? "Ubah event" : "Event baru",
@@ -522,20 +538,17 @@
             '<label class="label" for="f-self_register">Pendaftaran mandiri</label>' +
             selectWrap(
               '<select id="f-self_register" name="self_register" class="input">' +
-              [
-                ["off", "Tutup — hanya panitia yang mendaftarkan"],
-                ["hadir", "Daftar + langsung hadir (untuk di lokasi acara)"],
-                ["daftar", "Daftar saja — kehadiran dicatat terpisah"],
-              ].map(([value, label]) =>
+              SELF_MODES.map(([value, label]) =>
                 '<option value="' + value + '"' +
                 ((event?.self_register || "off") === value ? " selected" : "") + ">" +
                 esc(label) + "</option>"
               ).join("") + "</select>"
             ) +
-            '<p class="text-[11px] text-muted mt-1.5 leading-relaxed">' +
-              "Kalau dinyalakan, event ini mendapat QR pendaftaran untuk dipasang di pintu masuk. " +
-              "Siapa pun yang memindainya bisa mendaftar sendiri lewat HP." +
-            "</p>" +
+            (editing
+              ? '<a href="#/form?event=' + event.id + '" data-close class="inline-flex items-center gap-1.5 mt-2 ' +
+                'text-[13px] font-semibold text-brand-600 dark:text-brand-400 hover:underline">' +
+                '<i data-lucide="list-checks" class="h-4 w-4"></i> Atur pertanyaan form pendaftaran</a>'
+              : "") +
           "</div>" +
           '<p id="form-error" class="hidden text-sm font-medium text-rose-600 dark:text-rose-400"></p>' +
         "</form>",
@@ -582,6 +595,498 @@
   }
 
   /* ================================================================
+     Halaman: Form pendaftaran — penyusun pertanyaan ala Google Form.
+     Susunannya dipakai halaman pendaftaran mandiri (register.js) dan
+     divalidasi ulang di server (server/form.js).
+     ================================================================ */
+  const FIELD_TYPES = [
+    { type: "text", label: "Teks singkat", icon: "text-cursor-input" },
+    { type: "paragraph", label: "Teks panjang", icon: "align-left" },
+    { type: "radio", label: "Pilihan ganda", icon: "circle-dot" },
+    { type: "checkbox", label: "Kotak centang", icon: "square-check" },
+    { type: "select", label: "Dropdown", icon: "circle-chevron-down" },
+    { type: "date", label: "Tanggal", icon: "calendar" },
+    { type: "signature", label: "Tanda tangan", icon: "signature" },
+  ];
+  const HAS_OPTIONS = new Set(["radio", "checkbox", "select"]);
+  const MAX_FIELDS = 30;
+  const MAX_OPTIONS = 50;
+  const LEAVE_WARNING = "Perubahan pada form pendaftaran belum disimpan. Tinggalkan halaman ini?";
+
+  function newFieldId(fields) {
+    const taken = new Set(fields.map((f) => f.id));
+    let id;
+    do {
+      id = "f_" + Math.random().toString(36).slice(2, 10).padEnd(6, "0");
+    } while (taken.has(id));
+    return id;
+  }
+
+  async function renderFormBuilder(query) {
+    setHeader("Form pendaftaran", "Pertanyaan yang diisi tamu saat mendaftar");
+    loading();
+
+    let data;
+    try {
+      await loadEvents();
+      updateCounts();
+
+      if (!store.events.length) {
+        view.innerHTML = '<div class="card">' + emptyState({
+          icon: "list-checks",
+          title: "Belum ada event",
+          message: "Form pendaftaran diatur per event. Buat event dulu.",
+          action: '<a href="#/events" class="btn btn-primary"><i data-lucide="plus" class="h-4 w-4"></i> Buat event</a>',
+        }) + "</div>";
+        icons();
+        return;
+      }
+
+      const eventId = query.get("event") || store.eventId || store.events[0].id;
+      data = await api.get("/api/events/" + eventId + "/form");
+      store.eventId = String(data.event.id);
+      localStorage.lastEventId = store.eventId;
+    } catch (err) {
+      return errorState(err.message);
+    }
+
+    const { event } = data;
+    let state = JSON.parse(JSON.stringify(data.config));
+    let saved = JSON.stringify(state);
+    const dirty = () => JSON.stringify(state) !== saved;
+    unsavedChanges = dirty;
+
+    const notice = (tone, icon, html) =>
+      '<div class="mb-4 rounded-xl px-4 py-3 flex gap-3 text-[13px] leading-relaxed ' + tone + '">' +
+        '<i data-lucide="' + icon + '" class="h-4 w-4 shrink-0 mt-0.5"></i><p>' + html + "</p></div>";
+
+    view.innerHTML =
+      '<div id="fb" class="max-w-3xl mx-auto">' +
+        '<div class="flex flex-wrap items-center gap-3 mb-5">' +
+          '<div class="mr-auto min-w-[180px]">' +
+            '<h2 class="text-xl font-extrabold">Form pendaftaran</h2>' +
+            '<p id="fb-meta" class="text-sm text-muted mt-0.5"></p>' +
+          "</div>" +
+          selectWrap(eventSelect("fb-event", event.id, { allowAll: false })) +
+          (event.public_token
+            ? '<a href="' + appUrl("/daftar/" + event.public_token) + '" target="_blank" class="btn btn-outline">' +
+              '<i data-lucide="eye" class="h-4 w-4"></i> Pratinjau</a>'
+            : "") +
+        "</div>" +
+
+        (event.self_register === "off"
+          ? notice("bg-amber-500/10 text-amber-800 dark:text-amber-300", "triangle-alert",
+              "Pendaftaran mandiri event ini masih <b>Tidak aktif</b>, jadi tamu belum bisa membuka form ini. " +
+              "Nyalakan lewat menu Event → ikon pensil → <b>Pendaftaran mandiri</b>.")
+          : "") +
+        (data.jawaban
+          ? notice("surface-sunken text-muted", "info",
+              "<b>" + fmtNumber(data.jawaban) + " peserta</b> sudah mengisi form ini. Jawaban yang sudah masuk " +
+              "tidak ikut berubah; jawaban untuk pertanyaan yang dihapus tidak lagi tampil di laporan.")
+          : "") +
+
+        /* Kepala form */
+        '<div class="card overflow-hidden">' +
+          '<div class="h-2 bg-brand-600"></div>' +
+          '<div class="p-6">' +
+            '<p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-500">Pendaftaran Peserta</p>' +
+            '<h3 class="text-2xl font-extrabold leading-tight mt-2">' + esc(event.name) + "</h3>" +
+            '<textarea data-k="intro" rows="2" maxlength="2000" class="input mt-4" ' +
+              'placeholder="Deskripsi form (opsional)"></textarea>' +
+          "</div>" +
+        "</div>" +
+
+        '<div id="fb-fixed" class="card p-5 mt-4"></div>' +
+        '<div id="fb-fields" class="space-y-4 mt-4"></div>' +
+        '<div id="fb-add" class="mt-4 rounded-2xl border-2 border-dashed p-5"></div>' +
+
+        /* Bilah simpan — menempel di bawah layar */
+        '<div class="sticky bottom-4 mt-6 z-10">' +
+          '<div class="card px-4 py-3 flex flex-wrap items-center gap-3 shadow-[var(--shadow-lift)]">' +
+            '<p id="fb-status" class="mr-auto flex items-center gap-2 text-[13px] font-semibold"></p>' +
+            '<button id="fb-reset" type="button" class="btn btn-ghost btn-sm">Batalkan perubahan</button>' +
+            '<button id="fb-save" type="button" class="btn btn-primary">' +
+              '<i data-lucide="save" class="h-4 w-4"></i> <span>Simpan form</span></button>' +
+          "</div>" +
+        "</div>" +
+      "</div>";
+
+    const fb = document.getElementById("fb");
+    const fixedEl = document.getElementById("fb-fixed");
+    const fieldsEl = document.getElementById("fb-fields");
+    const addEl = document.getElementById("fb-add");
+    const metaEl = document.getElementById("fb-meta");
+    const statusEl = document.getElementById("fb-status");
+    const resetBtn = document.getElementById("fb-reset");
+    const saveBtn = document.getElementById("fb-save");
+    const introEl = fb.querySelector('[data-k="intro"]');
+
+    /* ---------------------------- Gambar ulang ---------------------------- */
+    /** Satu pertanyaan bawaan. `key` diisi bila wajib/tidaknya bisa diatur (email, phone). */
+    function fixedRow(label, key) {
+      return (
+        '<div class="py-3 flex items-center gap-3">' +
+          '<p class="flex-1 text-sm font-semibold text-strong">' + label + "</p>" +
+          '<span class="text-[12px] text-muted hidden sm:inline">Teks singkat</span>' +
+          (key
+            ? '<label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer select-none">Wajib' +
+              '<input type="checkbox" class="switch" data-k="' + key + '.required"' +
+              (state[key].required ? " checked" : "") + " /></label>"
+            : '<span class="badge badge-off">Wajib</span>') +
+        "</div>"
+      );
+    }
+
+    function paintFixed() {
+      const org = state.org;
+      fixedEl.innerHTML =
+        '<div class="flex items-center justify-between gap-3">' +
+          '<h3 class="font-bold">Pertanyaan bawaan</h3>' +
+          '<span class="text-[12px] text-muted flex items-center gap-1.5">' +
+            '<i data-lucide="lock" class="h-3.5 w-3.5"></i>Selalu ada di form</span>' +
+        "</div>" +
+        '<div class="divide-y line mt-1">' +
+          fixedRow("Nama lengkap") +
+          fixedRow("Email", "email") +
+          fixedRow("Nomor Telepon", "phone") +
+          '<div class="py-3 flex flex-wrap items-center gap-x-4 gap-y-2">' +
+            '<input data-k="org.label" class="input h-9 flex-1 min-w-[180px]" maxlength="200" ' +
+              'placeholder="Alamat" aria-label="Judul pertanyaan alamat" value="' + esc(org.label) + '" />' +
+            '<label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer select-none">Tampilkan' +
+              '<input type="checkbox" class="switch" data-k="org.show"' + (org.show ? " checked" : "") + " /></label>" +
+            '<label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer select-none">Wajib' +
+              '<input type="checkbox" class="switch" data-k="org.required"' +
+              (org.required ? " checked" : "") + (org.show ? "" : " disabled") + " /></label>" +
+          "</div>" +
+        "</div>";
+    }
+
+    function iconBtn(act, icon, title, disabled, extra = "") {
+      return (
+        '<button type="button" data-act="' + act + '" class="btn btn-ghost btn-icon ' + extra + '" ' +
+          'title="' + title + '" aria-label="' + title + '"' + (disabled ? " disabled" : "") + ">" +
+          '<i data-lucide="' + icon + '" class="h-4 w-4"></i></button>'
+      );
+    }
+
+    function questionBody(f) {
+      if (HAS_OPTIONS.has(f.type)) {
+        const marker = (i) =>
+          f.type === "radio" ? '<span class="h-4 w-4 rounded-full border-2 shrink-0"></span>'
+          : f.type === "checkbox" ? '<span class="h-4 w-4 rounded-[4px] border-2 shrink-0"></span>'
+          : '<span class="w-5 text-right text-[12px] font-bold text-muted shrink-0">' + (i + 1) + ".</span>";
+        return (
+          '<div class="space-y-2">' +
+            f.options.map((o, i) =>
+              '<div class="flex items-center gap-2.5">' + marker(i) +
+                '<input data-opt="' + i + '" class="input h-9" maxlength="120" ' +
+                  'placeholder="Opsi ' + (i + 1) + '" value="' + esc(o) + '" />' +
+                '<button type="button" data-act="opt-del" data-i="' + i + '" ' +
+                  'class="btn btn-ghost btn-icon shrink-0" title="Hapus opsi" aria-label="Hapus opsi"' +
+                  (f.options.length <= 1 ? " disabled" : "") + '><i data-lucide="x" class="h-4 w-4"></i></button>' +
+              "</div>"
+            ).join("") +
+            '<button type="button" data-act="opt-add" class="btn btn-ghost btn-sm text-brand-600 dark:text-brand-400"' +
+              (f.options.length >= MAX_OPTIONS ? " disabled" : "") + ">" +
+              '<i data-lucide="plus" class="h-4 w-4"></i> Tambah opsi</button>' +
+          "</div>"
+        );
+      }
+
+      if (f.type === "signature") {
+        return (
+          '<div class="h-24 rounded-xl border-2 border-dashed grid place-items-center text-[13px] text-muted">' +
+            '<span class="flex items-center gap-2"><i data-lucide="signature" class="h-4 w-4"></i>' +
+            "Area tanda tangan — tamu menggambar dengan jari</span></div>"
+        );
+      }
+
+      const preview = {
+        text: ["text-cursor-input", "Jawaban singkat", "sm:w-2/3"],
+        paragraph: ["align-left", "Jawaban panjang", "w-full"],
+        date: ["calendar", "Tanggal (hari / bulan / tahun)", "sm:w-1/2"],
+      }[f.type];
+      return (
+        '<p class="flex items-center gap-2 text-[13px] text-muted border-b border-dashed pb-2 ' + preview[2] + '">' +
+          '<i data-lucide="' + preview[0] + '" class="h-4 w-4"></i>' + preview[1] + "</p>"
+      );
+    }
+
+    function questionCard(f, i, total) {
+      return (
+        '<div class="card p-5 border-l-4 border-l-transparent focus-within:border-l-brand-500 transition-colors" ' +
+          'data-q="' + f.id + '">' +
+          '<div class="flex flex-col sm:flex-row gap-3">' +
+            '<input data-k="label" class="input h-11 font-semibold flex-1" maxlength="200" ' +
+              'placeholder="Pertanyaan" value="' + esc(f.label) + '" />' +
+            '<div class="sm:w-48 shrink-0">' +
+              selectWrap(
+                '<select data-k="type" class="input h-11" aria-label="Jenis pertanyaan">' +
+                FIELD_TYPES.map((t) =>
+                  '<option value="' + t.type + '"' + (t.type === f.type ? " selected" : "") + ">" + t.label + "</option>"
+                ).join("") + "</select>"
+              ) +
+            "</div>" +
+          "</div>" +
+          '<input data-k="help" class="input h-9 mt-2 text-[13px]" maxlength="300" ' +
+            'placeholder="Keterangan (opsional)" value="' + esc(f.help) + '" />' +
+          '<div class="mt-4">' + questionBody(f) + "</div>" +
+          '<p data-err class="hidden mt-3 text-sm font-medium text-rose-600 dark:text-rose-400"></p>' +
+          '<div class="mt-5 pt-3 border-t line flex items-center gap-0.5">' +
+            '<span class="mr-auto text-[11px] font-bold uppercase tracking-wider text-muted">Pertanyaan ' + (i + 1) + "</span>" +
+            iconBtn("up", "arrow-up", "Naikkan", i === 0) +
+            iconBtn("down", "arrow-down", "Turunkan", i === total - 1) +
+            iconBtn("copy", "copy", "Duplikat", total >= MAX_FIELDS) +
+            iconBtn("del", "trash-2", "Hapus", false, "hover:text-rose-600") +
+            '<span class="w-px h-6 mx-2 bg-[var(--line)]"></span>' +
+            '<label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer select-none">Wajib' +
+              '<input type="checkbox" class="switch" data-k="required"' + (f.required ? " checked" : "") + " /></label>" +
+          "</div>" +
+        "</div>"
+      );
+    }
+
+    function paintFields() {
+      const total = state.fields.length;
+      fieldsEl.innerHTML = state.fields.map((f, i) => questionCard(f, i, total)).join("");
+    }
+
+    function paintAdd() {
+      addEl.innerHTML =
+        '<p class="text-sm font-bold text-strong mb-3">Tambah pertanyaan</p>' +
+        (state.fields.length >= MAX_FIELDS
+          ? '<p class="text-[13px] text-muted">Batas ' + MAX_FIELDS + " pertanyaan sudah tercapai.</p>"
+          : '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
+            FIELD_TYPES.map((t) =>
+              '<button type="button" data-add="' + t.type + '" class="btn btn-outline justify-start h-11">' +
+                '<i data-lucide="' + t.icon + '" class="h-4 w-4 text-brand-500"></i>' + t.label + "</button>"
+            ).join("") +
+            "</div>");
+    }
+
+    /* Tanpa ikon Lucide supaya aman dipanggil di setiap ketikan. */
+    function paintStatus() {
+      const n = state.fields.length;
+      metaEl.textContent = n
+        ? n + " pertanyaan tambahan, selain nama & kontak"
+        : "Baru berisi pertanyaan bawaan (nama & kontak)";
+
+      const isDirty = dirty();
+      statusEl.innerHTML = isDirty
+        ? '<span class="h-2 w-2 rounded-full bg-amber-500"></span><span class="text-amber-700 dark:text-amber-400">Ada perubahan yang belum disimpan</span>'
+        : '<span class="h-2 w-2 rounded-full bg-emerald-500"></span><span class="text-muted">Semua perubahan tersimpan</span>';
+      resetBtn.classList.toggle("hidden", !isDirty);
+      saveBtn.disabled = !isDirty;
+    }
+
+    function paintAll() {
+      introEl.value = state.intro;
+      paintFixed();
+      paintFields();
+      paintAdd();
+      paintStatus();
+      icons();
+    }
+
+    const cardOf = (id) => fieldsEl.querySelector('[data-q="' + id + '"]');
+    const fieldOf = (el) => {
+      const card = el.closest("[data-q]");
+      return card ? state.fields.find((f) => f.id === card.dataset.q) : null;
+    };
+
+    function showCardError(id, message) {
+      const card = cardOf(id);
+      if (!card) return false;
+      const p = card.querySelector("[data-err]");
+      p.textContent = message;
+      p.classList.remove("hidden");
+      card.classList.add("border-l-rose-500");
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      return true;
+    }
+
+    function clearCardError(id) {
+      const card = cardOf(id);
+      if (!card) return;
+      card.querySelector("[data-err]").classList.add("hidden");
+      card.classList.remove("border-l-rose-500");
+    }
+
+    /* ------------------------------ Simpan ------------------------------ */
+    async function save() {
+      if (!dirty()) return;
+      const label = saveBtn.querySelector("span");
+      saveBtn.disabled = true;
+      label.textContent = "Menyimpan…";
+      try {
+        const res = await api.put("/api/events/" + event.id + "/form", state);
+        state = res.config;
+        saved = JSON.stringify(state);
+        paintAll();
+        toast("Form pendaftaran disimpan.");
+      } catch (err) {
+        if (!(err.field && showCardError(err.field, err.message))) toast(err.message, "error");
+      } finally {
+        label.textContent = "Simpan form";
+        paintStatus();
+      }
+    }
+
+    /* ------------------------------ Interaksi ------------------------------ */
+    fb.addEventListener("input", (e) => {
+      const t = e.target;
+      const k = t.dataset.k;
+      const f = fieldOf(t);
+      if (f) {
+        if (k === "label" || k === "help") f[k] = t.value;
+        else if (t.dataset.opt != null) f.options[Number(t.dataset.opt)] = t.value;
+        clearCardError(f.id);
+      } else if (k === "intro") {
+        state.intro = t.value;
+      } else if (k === "org.label") {
+        state.org.label = t.value;
+      }
+      paintStatus();
+    });
+
+    fb.addEventListener("change", (e) => {
+      const t = e.target;
+      const k = t.dataset.k;
+
+      if (t.id === "fb-event") {
+        if (dirty() && !confirm(LEAVE_WARNING)) {
+          t.value = String(event.id);
+          return;
+        }
+        unsavedChanges = null;
+        location.hash = "#/form?event=" + t.value;
+        return;
+      }
+
+      const f = fieldOf(t);
+      if (f && k === "type") {
+        f.type = t.value;
+        // Pilihan lama tetap disimpan saat berganti jenis, supaya tidak hilang
+        // kalau panitia kembali ke jenis berpilihan. Server membuangnya untuk
+        // jenis yang tidak memakai pilihan.
+        if (HAS_OPTIONS.has(f.type) && !f.options?.length) f.options = ["Opsi 1"];
+        paintFields();
+        icons();
+      } else if (f && k === "required") {
+        f.required = t.checked;
+      } else if (k === "org.show") {
+        state.org.show = t.checked;
+        if (!t.checked) state.org.required = false;
+        paintFixed();
+        icons();
+      } else if (k === "org.required") {
+        state.org.required = t.checked;
+      } else if (k === "email.required" || k === "phone.required") {
+        state[k.split(".")[0]].required = t.checked;
+      }
+      paintStatus();
+    });
+
+    fb.addEventListener("click", (e) => {
+      const add = e.target.closest("[data-add]");
+      if (add) {
+        if (state.fields.length >= MAX_FIELDS) return;
+        const f = { id: newFieldId(state.fields), type: add.dataset.add, label: "", help: "", required: false };
+        if (HAS_OPTIONS.has(f.type)) f.options = ["Opsi 1"];
+        state.fields.push(f);
+        paintFields();
+        paintAdd();
+        paintStatus();
+        icons();
+        const card = cardOf(f.id);
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.querySelector('[data-k="label"]').focus({ preventScroll: true });
+        return;
+      }
+
+      const btn = e.target.closest("[data-act]");
+      if (btn) {
+        const f = fieldOf(btn);
+        if (!f) return;
+        const list = state.fields;
+        const i = list.indexOf(f);
+        let focus = null; // [id pertanyaan, selector] yang difokuskan setelah digambar ulang
+
+        switch (btn.dataset.act) {
+          case "up":
+            if (i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+            focus = [f.id, i - 1 > 0 ? '[data-act="up"]' : '[data-act="down"]'];
+            break;
+          case "down":
+            if (i < list.length - 1) [list[i], list[i + 1]] = [list[i + 1], list[i]];
+            focus = [f.id, i + 2 < list.length ? '[data-act="down"]' : '[data-act="up"]'];
+            break;
+          case "copy": {
+            if (list.length >= MAX_FIELDS) return;
+            const copy = JSON.parse(JSON.stringify(f));
+            copy.id = newFieldId(list);
+            copy.label = f.label ? (f.label + " (salinan)").slice(0, 200) : "";
+            list.splice(i + 1, 0, copy);
+            focus = [copy.id, '[data-k="label"]'];
+            break;
+          }
+          case "del":
+            list.splice(i, 1);
+            break;
+          case "opt-add":
+            if (f.options.length >= MAX_OPTIONS) return;
+            f.options.push("Opsi " + (f.options.length + 1));
+            focus = [f.id, '[data-opt="' + (f.options.length - 1) + '"]'];
+            break;
+          case "opt-del":
+            f.options.splice(Number(btn.dataset.i), 1);
+            break;
+        }
+
+        paintFields();
+        paintAdd();
+        paintStatus();
+        icons();
+        if (focus) {
+          const el = cardOf(focus[0])?.querySelector(focus[1]);
+          el?.focus();
+          if (el?.select) el.select();
+        }
+        return;
+      }
+
+      if (e.target.closest("#fb-save")) return save();
+      if (e.target.closest("#fb-reset")) {
+        state = JSON.parse(saved);
+        paintAll();
+      }
+    });
+
+    fb.addEventListener("keydown", (e) => {
+      // Ctrl+S / Cmd+S menyimpan form.
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        save();
+        return;
+      }
+      // Enter di kolom opsi menambah opsi baru di bawahnya, seperti Google Form.
+      if (e.key === "Enter" && e.target.dataset.opt != null) {
+        e.preventDefault();
+        const f = fieldOf(e.target);
+        if (!f || f.options.length >= MAX_OPTIONS) return;
+        const i = Number(e.target.dataset.opt);
+        f.options.splice(i + 1, 0, "");
+        paintFields();
+        paintStatus();
+        icons();
+        cardOf(f.id).querySelector('[data-opt="' + (i + 1) + '"]').focus();
+      }
+    });
+
+    paintAll();
+  }
+
+  /* ================================================================
      Halaman: Peserta
      ================================================================ */
   async function renderParticipants(query) {
@@ -613,7 +1118,7 @@
           ) +
           '<div class="relative flex-1 min-w-[190px] max-w-xs">' +
             '<i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none"></i>' +
-            '<input id="f-q" class="input pl-10" placeholder="Cari nama, kode, instansi…" />' +
+            '<input id="f-q" class="input pl-10" placeholder="Cari nama, kode, alamat…" />' +
           "</div>" +
           '<button id="import" class="btn btn-outline"><i data-lucide="upload" class="h-4 w-4"></i>' +
             '<span class="hidden sm:inline">Impor CSV</span></button>' +
@@ -622,7 +1127,7 @@
         '<div class="card overflow-hidden">' +
           '<div class="overflow-x-auto"><table class="w-full min-w-[760px]">' +
             '<thead class="surface-sunken border-b line"><tr>' +
-              '<th class="th">Peserta</th><th class="th">Kode</th><th class="th">Instansi</th>' +
+              '<th class="th">Peserta</th><th class="th">Kode</th><th class="th">Alamat</th>' +
               '<th class="th">Tipe</th><th class="th">Status</th><th class="th text-right">Aksi</th>' +
             "</tr></thead>" +
             '<tbody id="rows" class="divide-y line"></tbody>' +
@@ -634,6 +1139,7 @@
       const rowsEl = document.getElementById("rows");
       const metaEl = document.getElementById("meta");
       let timer;
+      let shown = []; // baris yang sedang tampil, untuk modal jawaban form
 
       async function load() {
         rowsEl.innerHTML =
@@ -650,6 +1156,7 @@
 
         try {
           const { data, total } = await api.get("/api/participants?" + params);
+          shown = data;
           const hadir = data.filter((p) => p.checked_in_at).length;
           metaEl.textContent =
             fmtNumber(total) + " peserta · " + fmtNumber(hadir) + " sudah hadir";
@@ -696,6 +1203,10 @@
         const name = tr.dataset.name;
 
         if (e.target.closest("[data-qr]")) return openQr(id, name, tr.dataset.code);
+        if (e.target.closest("[data-answers]")) {
+          const p = shown.find((x) => String(x.id) === id);
+          return p && openAnswers(p);
+        }
         if (e.target.closest("[data-edit]")) {
           const { data } = await api.get("/api/participants?q=" + encodeURIComponent(tr.dataset.code));
           return openParticipantForm(data[0], null, load);
@@ -775,6 +1286,10 @@
               '<i data-lucide="rotate-ccw" class="h-4 w-4"></i></button>'
             : '<button data-checkin class="btn btn-ghost btn-icon hover:text-emerald-600" title="Check-in manual">' +
               '<i data-lucide="user-check" class="h-4 w-4"></i></button>') +
+          (p.answers
+            ? '<button data-answers class="btn btn-ghost btn-icon" title="Lihat jawaban form">' +
+              '<i data-lucide="file-text" class="h-4 w-4"></i></button>'
+            : "") +
           '<button data-qr class="btn btn-ghost btn-icon" title="Lihat QR"><i data-lucide="qr-code" class="h-4 w-4"></i></button>' +
           '<button data-edit class="btn btn-ghost btn-icon" title="Ubah"><i data-lucide="pencil" class="h-4 w-4"></i></button>' +
           '<button data-delete class="btn btn-ghost btn-icon hover:text-rose-600" title="Hapus">' +
@@ -811,11 +1326,11 @@
             ) + "</div>") +
           field("Nama lengkap", "name", 'required maxlength="180" placeholder="Nama peserta" value="' + esc(participant?.name) + '"') +
           '<div class="grid sm:grid-cols-2 gap-4">' +
-            field("Email", "email", 'type="email" maxlength="190" placeholder="nama@email.com" value="' + esc(participant?.email) + '"') +
-            field("Telepon / WA", "phone", 'maxlength="40" placeholder="08xxxxxxxxxx" value="' + esc(participant?.phone) + '"') +
+            field("Email", "email", 'type="email" maxlength="190" placeholder="Contoh: nama@email.com" value="' + esc(participant?.email) + '"') +
+            field("Nomor Telepon", "phone", 'maxlength="40" placeholder="Contoh: 08xxxxxxxxxx" value="' + esc(participant?.phone) + '"') +
           "</div>" +
           '<div class="grid sm:grid-cols-2 gap-4">' +
-            field("Instansi", "org", 'maxlength="190" placeholder="Nama instansi" value="' + esc(participant?.org) + '"') +
+            field("Alamat", "org", 'maxlength="190" placeholder="Alamat peserta" value="' + esc(participant?.org) + '"') +
             field("Tipe tiket", "ticket_type", 'maxlength="60" placeholder="Reguler" value="' + esc(participant?.ticket_type || "Reguler") + '"') +
           "</div>" +
           field("Catatan", "note", 'maxlength="255" placeholder="Opsional" value="' + esc(participant?.note) + '"') +
@@ -856,6 +1371,44 @@
     });
   }
 
+  /** Jawaban form pendaftaran seorang peserta, termasuk gambar tanda tangannya. */
+  async function openAnswers(p) {
+    let form;
+    try {
+      ({ config: form } = await api.get("/api/events/" + p.event_id + "/form"));
+    } catch (err) {
+      return toast(err.message, "error");
+    }
+
+    let answers = {};
+    try { answers = JSON.parse(p.answers || "{}"); } catch { /* isi rusak -> anggap kosong */ }
+
+    const item = (label, html) =>
+      '<div class="py-3 first:pt-0 last:pb-0">' +
+        '<dt class="text-[11px] font-bold uppercase tracking-wider text-muted">' + esc(label) + "</dt>" +
+        '<dd class="mt-1 text-sm text-strong">' + html + "</dd></div>";
+
+    const items = form.fields
+      .filter((f) => answerText(f, answers[f.id]))
+      .map((f) =>
+        item(f.label, f.type === "signature"
+          ? '<img src="' + signatureUrl(p.id, f.id) + '" alt="Tanda tangan" ' +
+            'class="h-28 max-w-full rounded-lg border bg-white object-contain" />'
+          : '<span class="whitespace-pre-line">' + esc(answerText(f, answers[f.id])) + "</span>")
+      );
+    if (p.org) items.unshift(item(form.org.label, esc(p.org)));
+
+    return modal({
+      title: "Jawaban form",
+      subtitle: p.name + " · " + p.code,
+      size: "md",
+      body: items.length
+        ? '<dl class="divide-y line">' + items.join("") + "</dl>"
+        : '<p class="text-sm text-muted">Tidak ada jawaban untuk pertanyaan yang sekarang ada di form.</p>',
+      footer: '<button data-close class="btn btn-outline">Tutup</button>',
+    });
+  }
+
   function openQr(id, name, code) {
     return modal({
       title: "QR peserta",
@@ -864,7 +1417,7 @@
       body:
         '<div class="text-center">' +
           '<div class="inline-block p-4 bg-white rounded-2xl border line">' +
-            '<img src="/api/participants/' + id + '/qr.png?size=440" alt="QR ' + esc(code) +
+            '<img src="' + appUrl("/api/participants/" + id + "/qr.png?size=440") + '" alt="QR ' + esc(code) +
             '" class="h-56 w-56 block" />' +
           "</div>" +
           '<p class="mt-4 text-[11px] font-bold uppercase tracking-wider text-muted">Kode peserta</p>' +
@@ -875,15 +1428,15 @@
         "</div>",
       footer:
         '<button data-close class="btn btn-outline">Tutup</button>' +
-        '<a href="/badge/' + id + '" target="_blank" class="btn btn-primary">' +
+        '<a href="' + appUrl("/badge/" + id) + '" target="_blank" class="btn btn-primary">' +
           '<i data-lucide="printer" class="h-4 w-4"></i> Cetak badge</a>',
     });
   }
 
   const CSV_TEMPLATE =
-    "nama,email,telepon,instansi,tipe\n" +
-    "Budi Santoso,budi@email.com,081234567890,PT Nusantara,VIP\n" +
-    "Siti Rahayu,siti@email.com,081298765432,Universitas Merdeka,Reguler";
+    "nama,email,telepon,alamat,tipe\n" +
+    "Budi Santoso,budi@email.com,081234567890,Jl. Merdeka No. 10 Banjarbaru,VIP\n" +
+    "Siti Rahayu,siti@email.com,081298765432,Jl. Ahmad Yani Km 33 Banjarbaru,Reguler";
 
   function openImport(defaultEvent, onDone) {
     return modal({
@@ -916,14 +1469,14 @@
                 "Isi contoh</button>" +
             "</div>" +
             '<textarea id="i-csv" rows="7" class="input font-mono text-[12px] leading-relaxed" ' +
-              'placeholder="nama,email,telepon,instansi,tipe&#10;Budi Santoso,budi@email.com,0812…,PT Nusantara,VIP"></textarea>' +
+              'placeholder="Nama,Email,Telepon,Alamat,Tipe&#10;Budi Santoso,budi@email.com,0812…,Jl. Merdeka No. 10,VIP"></textarea>' +
           "</div>" +
 
           '<div class="rounded-xl surface-sunken p-3.5 flex gap-3">' +
             '<i data-lucide="info" class="h-4 w-4 text-brand-500 shrink-0 mt-0.5"></i>' +
             '<p class="text-[12px] leading-relaxed text-muted">' +
               "Nama kolom dikenali otomatis: <b>nama/name</b>, <b>email</b>, <b>telepon/hp/wa</b>, " +
-              "<b>instansi/organisasi</b>, <b>tipe/kategori</b>, <b>catatan</b>. Kode QR dibuat otomatis." +
+              "<b>alamat/instansi</b>, <b>tipe/kategori</b>, <b>catatan</b>. Kode QR dibuat otomatis." +
             "</p>" +
           "</div>" +
 
@@ -1003,7 +1556,7 @@
             '<p class="text-sm text-muted mt-0.5">Arahkan QR peserta ke kamera</p>' +
           "</div>" +
           selectWrap(eventSelect("c-event", eventId, { allLabel: "Terima semua event" })) +
-          '<a href="/kiosk" target="_blank" class="btn btn-outline">' +
+          '<a href="' + appUrl("/kiosk") + '" target="_blank" class="btn btn-outline">' +
             '<i data-lucide="maximize" class="h-4 w-4"></i> Mode kiosk</a>' +
         "</div>" +
 
@@ -1014,10 +1567,9 @@
             '<div class="flex items-center justify-between gap-3 mb-4">' +
               '<h3 class="font-bold">Pemindai QR</h3>' +
               '<div class="flex items-center gap-2">' +
-                /* Pembungkusnya yang disembunyikan, supaya ikon chevron ikut hilang. */
+                /* Pembungkusnya yang disembunyikan, supaya tombol dropdown ikut hilang. */
                 '<div id="c-camera-wrap" class="relative hidden">' +
                   '<select id="c-camera" class="input h-9 w-auto max-w-[170px] text-[13px] pr-9"></select>' +
-                  '<i data-lucide="chevron-down" class="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none"></i>' +
                 "</div>" +
                 '<button id="c-toggle" class="btn btn-primary btn-sm">' +
                   '<i data-lucide="camera" class="h-4 w-4"></i> Nyalakan</button>' +
@@ -1335,7 +1887,7 @@
         const status = document.getElementById("r-status").value;
         store.eventId = String(id);
         localStorage.lastEventId = store.eventId;
-        document.getElementById("r-print").href = "/laporan/" + id + (status ? "?status=" + status : "");
+        document.getElementById("r-print").href = appUrl("/laporan/" + id) + (status ? "?status=" + status : "");
 
         bodyEl.innerHTML =
           '<div class="grid gap-4 sm:grid-cols-4">' +
@@ -1359,7 +1911,7 @@
       document.getElementById("r-export").addEventListener("click", () => {
         const id = document.getElementById("r-event").value;
         const status = document.getElementById("r-status").value;
-        location.href = "/api/reports/event/" + id + "/export.csv" + (status ? "?status=" + status : "");
+        location.href = appUrl("/api/reports/event/" + id + "/export.csv") + (status ? "?status=" + status : "");
         toast("Berkas CSV sedang diunduh.");
       });
 
@@ -1369,8 +1921,26 @@
     }
   }
 
+  /** Jawaban form di bawah nama peserta — ringkas, satu baris per pertanyaan. */
+  function answersHtml(form, answers) {
+    return answerLines(form, answers).map((a) =>
+      '<p class="text-[12px] text-muted mt-0.5 leading-snug"><span class="font-semibold">' + esc(a.label) +
+      ":</span> " + esc(a.text) + "</p>"
+    ).join("");
+  }
+
+  function signaturesHtml(sigFields, r) {
+    return sigFields
+      .filter((f) => r.answers?.[f.id])
+      .map((f) =>
+        '<img src="' + signatureUrl(r.id, f.id) + '" alt="Tanda tangan ' + esc(r.name) + '" loading="lazy" ' +
+        'class="h-10 max-w-[140px] object-contain rounded-md border bg-white" title="' + esc(f.label) + '" />'
+      ).join("");
+  }
+
   function reportBody(data) {
-    const { event, rows, ringkasan, perTipe } = data;
+    const { event, rows, ringkasan, perTipe, form } = data;
+    const sigFields = (form?.fields || []).filter((f) => f.type === "signature");
 
     return (
       '<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">' +
@@ -1420,20 +1990,23 @@
           ? '<div class="overflow-x-auto"><table class="w-full min-w-[720px]">' +
               '<thead class="surface-sunken border-b line"><tr>' +
                 '<th class="th w-12">#</th><th class="th">Nama</th><th class="th">Kode</th>' +
-                '<th class="th">Instansi</th><th class="th">Tipe</th><th class="th">Waktu hadir</th>' +
+                '<th class="th">' + esc(form?.org?.label || "Alamat") + '</th><th class="th">Tipe</th><th class="th">Waktu hadir</th>' +
+                (sigFields.length ? '<th class="th">Tanda tangan</th>' : "") +
               "</tr></thead><tbody class=\"divide-y line\">" +
               rows.map((r, i) =>
                 '<tr class="row-hover">' +
                   '<td class="td text-muted tabular-nums">' + (i + 1) + "</td>" +
                   '<td class="td"><div class="flex items-center gap-2.5">' + avatar(r.name, "h-8 w-8 text-[11px]") +
-                    '<span class="font-semibold text-strong">' + esc(r.name) + "</span></div></td>" +
-                  '<td class="td"><code class="text-[12px] font-bold px-2 py-1 rounded-lg surface-sunken">' + esc(r.code) + "</code></td>" +
+                    '<div class="min-w-0"><span class="font-semibold text-strong">' + esc(r.name) + "</span>" +
+                    answersHtml(form, r.answers) + "</div></div></td>" +
+                  '<td class="td"><code class="text-[12px] font-bold px-2 py-1 rounded-lg surface-sunken whitespace-nowrap">' + esc(r.code) + "</code></td>" +
                   '<td class="td text-muted">' + esc(r.org || "—") + "</td>" +
                   '<td class="td"><span class="badge badge-off">' + esc(r.ticket_type) + "</span></td>" +
                   '<td class="td">' + (r.checked_in_at
                     ? '<span class="badge badge-ok"><i data-lucide="check" class="h-3 w-3"></i>' +
                       esc(fmtDate(r.checked_in_at, true)) + "</span>"
                     : '<span class="badge badge-wait">Belum hadir</span>') + "</td>" +
+                  (sigFields.length ? '<td class="td"><div class="flex gap-1.5">' + signaturesHtml(sigFields, r) + "</div></td>" : "") +
                 "</tr>"
               ).join("") +
             "</tbody></table></div>"
@@ -1452,7 +2025,11 @@
     participants: renderParticipants,
     checkin: renderCheckin,
     reports: renderReports,
+    form: renderFormBuilder,
   };
+
+  /** Halaman tanpa menu sendiri di sidebar -> menu yang disorot. */
+  const NAV_PARENT = { form: "events" };
 
   function updateCounts() {
     const events = store.events.length;
@@ -1463,16 +2040,28 @@
     set("participants", peserta ? fmtNumber(peserta) : "");
   }
 
+  let currentHash = location.hash;
+
   async function route() {
+    // Perubahan form yang belum disimpan: tanya dulu, dan bila batal
+    // kembalikan alamat tanpa memicu hashchange lagi.
+    if (unsavedChanges?.() && !confirm(LEAVE_WARNING)) {
+      history.replaceState(null, "", currentHash || "#/dashboard");
+      return;
+    }
+    unsavedChanges = null;
+    currentHash = location.hash;
+
     // Matikan kamera saat berpindah halaman supaya lampu kamera tidak menyala terus.
     if (activeScanner) { await activeScanner.stop(); activeScanner = null; }
 
     const raw = location.hash.replace(/^#\/?/, "") || "dashboard";
     const [name, search] = raw.split("?");
     const handler = ROUTES[name] || ROUTES.dashboard;
+    const nav = NAV_PARENT[name] || name;
 
     document.querySelectorAll("[data-nav]").forEach((a) =>
-      a.setAttribute("aria-current", a.dataset.nav === name ? "page" : "false")
+      a.setAttribute("aria-current", a.dataset.nav === nav ? "page" : "false")
     );
 
     closeSidebar();
@@ -1507,7 +2096,7 @@
     });
     if (!ok) return;
     await api.post("/api/logout");
-    location.href = "/login";
+    location.href = appUrl("/login");
   });
 
   /* Jam pada topbar */
@@ -1523,6 +2112,12 @@
   setInterval(tick, 1000);
 
   window.addEventListener("hashchange", route);
+  window.addEventListener("beforeunload", (e) => {
+    if (unsavedChanges?.()) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
   if (!location.hash) location.hash = "#/dashboard";
   route();
 })();

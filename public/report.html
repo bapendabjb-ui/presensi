@@ -37,25 +37,41 @@
   </div>
 
   <main id="root" class="max-w-5xl mx-auto p-5 sm:p-8"></main>
+  <!-- Sumber lambang: alamatnya diberi awalan sub-folder & ?v= oleh server, lalu dipakai skrip. -->
+  <img id="lambang-src" src="/img/lambang.webp" alt="" hidden />
 
   <script src="/vendor/lucide.min.js"></script>
   <script src="/js/theme.js"></script>
   <script src="/js/ui.js"></script>
   <script>
     (async function () {
-      const { api, esc, fmtDate, fmtDayLong, fmtTime, fmtNumber, emptyState } = window.UI;
+      const { appUrl, api, esc, fmtDate, fmtDayLong, fmtTime, fmtNumber, emptyState, answerLines, signatureUrl } = window.UI;
 
       const id = location.pathname.split("/").pop();
       const status = new URLSearchParams(location.search).get("status") || "";
       const root = document.getElementById("root");
 
       document.getElementById("csv").addEventListener("click", () => {
-        location.href = "/api/reports/event/" + id + "/export.csv" + (status ? "?status=" + status : "");
+        location.href = appUrl("/api/reports/event/" + id + "/export.csv") + (status ? "?status=" + status : "");
       });
 
       try {
-        const { event, rows, ringkasan, perTipe } =
+        const { event, rows, ringkasan, perTipe, form } =
           await api.get("/api/reports/event/" + id + (status ? "?status=" + status : ""));
+
+        // Tanda tangan dari form pendaftaran langsung mengisi kolom tanda tangan;
+        // tanpa pertanyaan tanda tangan, kolom itu tetap kosong untuk diisi manual.
+        const sigFields = (form?.fields || []).filter((f) => f.type === "signature");
+        const answers = (r) =>
+          answerLines(form, r.answers).map((a) =>
+            '<p class="text-[11px] text-muted font-normal mt-0.5 leading-snug">' +
+            esc(a.label) + ": " + esc(a.text) + "</p>"
+          ).join("");
+        const signatures = (r) =>
+          sigFields.filter((f) => r.answers?.[f.id]).map((f) =>
+            '<img src="' + signatureUrl(r.id, f.id) + '" alt="Tanda tangan" ' +
+            'class="h-10 max-w-[120px] object-contain bg-white" />'
+          ).join("");
 
         const label = { hadir: "Hanya peserta hadir", belum: "Hanya peserta belum hadir" }[status] || "Seluruh peserta";
 
@@ -73,8 +89,8 @@
                 (event.location ? '<p class="text-sm text-muted mt-0.5">' + esc(event.location) + "</p>" : "") +
               "</div>" +
               '<div class="text-right shrink-0">' +
-                '<div class="inline-grid place-items-center h-11 w-11 rounded-xl bg-brand-600 text-white mb-2">' +
-                  '<i data-lucide="scan-line" class="h-5 w-5"></i></div>' +
+                '<img src="' + document.getElementById("lambang-src").getAttribute("src") + '" ' +
+                  'alt="Lambang Kota Banjarbaru" class="inline-block h-16 w-auto mb-2" />' +
                 '<p class="text-[11px] text-muted font-semibold">Dicetak</p>' +
                 '<p class="text-[12px] font-bold text-strong">' + esc(fmtDate(new Date().toISOString().slice(0, 10), false)) + "</p>" +
               "</div>" +
@@ -118,20 +134,20 @@
                 ? '<div class="overflow-x-auto"><table class="w-full text-sm">' +
                     '<thead><tr class="border-b-2 line">' +
                       '<th class="th w-10">#</th><th class="th">Nama</th><th class="th">Kode</th>' +
-                      '<th class="th">Instansi</th><th class="th">Tipe</th><th class="th">Waktu hadir</th>' +
-                      '<th class="th w-24">Tanda tangan</th>' +
+                      '<th class="th">' + esc(form?.org?.label || "Alamat") + '</th><th class="th">Tipe</th><th class="th">Waktu hadir</th>' +
+                      '<th class="th ' + (sigFields.length ? "w-32" : "w-24") + '">Tanda tangan</th>' +
                     "</tr></thead><tbody>" +
                     rows.map((r, i) =>
                       '<tr class="border-b line">' +
                         '<td class="td text-muted tabular-nums">' + (i + 1) + "</td>" +
-                        '<td class="td font-semibold text-strong">' + esc(r.name) + "</td>" +
+                        '<td class="td font-semibold text-strong">' + esc(r.name) + answers(r) + "</td>" +
                         '<td class="td"><code class="text-[12px] font-bold">' + esc(r.code) + "</code></td>" +
                         '<td class="td text-muted">' + esc(r.org || "—") + "</td>" +
                         '<td class="td text-muted">' + esc(r.ticket_type) + "</td>" +
                         '<td class="td tabular-nums">' +
                           (r.checked_in_at ? esc(fmtDate(r.checked_in_at, true)) : '<span class="text-muted">Belum hadir</span>') +
                         "</td>" +
-                        '<td class="td"></td>' +
+                        '<td class="td">' + signatures(r) + "</td>" +
                       "</tr>"
                     ).join("") +
                   "</tbody></table></div>"

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { all, one } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { csvFrom } from "../util.js";
+import { parseConfig, parseAnswers, answerText } from "../form.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -103,8 +104,8 @@ async function reportRows(eventId, status) {
   if (status === "hadir") where.push("c.id IS NOT NULL");
   if (status === "belum") where.push("c.id IS NULL");
 
-  return all(
-    `SELECT p.code, p.name, p.email, p.phone, p.org, p.ticket_type,
+  const rows = await all(
+    `SELECT p.id, p.code, p.name, p.email, p.phone, p.org, p.ticket_type, p.answers,
             c.checked_in_at, c.method, c.operator
        FROM participants p
        LEFT JOIN checkins c ON c.participant_id = p.id
@@ -112,6 +113,9 @@ async function reportRows(eventId, status) {
       ORDER BY (c.checked_in_at IS NULL), c.checked_in_at ASC, p.name ASC`,
     params
   );
+  // Jawaban form pendaftaran: teks JSON -> objek { idPertanyaan: jawaban }.
+  for (const r of rows) r.answers = parseAnswers(r.answers);
+  return rows;
 }
 
 router.get("/event/:id", async (req, res) => {
@@ -132,8 +136,12 @@ router.get("/event/:id", async (req, res) => {
     [req.params.id]
   );
 
+  const form = parseConfig(event.form_config);
+  delete event.form_config;
+
   res.json({
     event,
+    form,
     rows,
     perTipe,
     ringkasan: {
@@ -151,10 +159,17 @@ router.get("/event/:id/export.csv", async (req, res) => {
   if (!event) return res.status(404).send("Event tidak ditemukan.");
 
   const rows = await reportRows(req.params.id, req.query.status);
+  // Satu kolom per pertanyaan form pendaftaran, sesuai urutan di form.
+  const { org, fields } = parseConfig(event.form_config);
   const csv = csvFrom(
-    ["Kode", "Nama", "Email", "Telepon", "Instansi", "Tipe Tiket", "Status", "Waktu Check-in", "Metode", "Operator"],
+    [
+      "Kode", "Nama", "Email", "Telepon", org.label, "Tipe Tiket",
+      ...fields.map((f) => f.label),
+      "Status", "Waktu Check-in", "Metode", "Operator",
+    ],
     rows.map((r) => [
       r.code, r.name, r.email, r.phone, r.org, r.ticket_type,
+      ...fields.map((f) => answerText(f, r.answers[f.id])),
       r.checked_in_at ? "Hadir" : "Belum hadir",
       r.checked_in_at || "", r.method || "", r.operator || "",
     ])

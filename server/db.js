@@ -73,6 +73,7 @@ const SCHEMA = [
      status      ENUM('draft','aktif','selesai') NOT NULL DEFAULT 'aktif',
      self_register ENUM('off','daftar','hadir') NOT NULL DEFAULT 'off',
      public_token  VARCHAR(32) NULL,
+     form_config MEDIUMTEXT NULL,
      color       VARCHAR(16) NOT NULL DEFAULT 'brand',
      created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
      PRIMARY KEY (id),
@@ -92,6 +93,7 @@ const SCHEMA = [
      ticket_type VARCHAR(60) NOT NULL DEFAULT 'Reguler',
      source      ENUM('panitia','mandiri') NOT NULL DEFAULT 'panitia',
      note        VARCHAR(255) NULL,
+     answers     MEDIUMTEXT NULL,
      created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
      PRIMARY KEY (id),
      UNIQUE KEY uq_participants_code (code),
@@ -115,6 +117,17 @@ const SCHEMA = [
        REFERENCES participants (id) ON DELETE CASCADE,
      CONSTRAINT fk_checkins_event FOREIGN KEY (event_id)
        REFERENCES events (id) ON DELETE CASCADE
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  /* Gambar tanda tangan dari form pendaftaran (lihat server/form.js). */
+  `CREATE TABLE IF NOT EXISTS signatures (
+     participant_id INT UNSIGNED NOT NULL,
+     field_id       VARCHAR(16) NOT NULL,
+     image          MEDIUMBLOB NOT NULL,
+     created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     PRIMARY KEY (participant_id, field_id),
+     CONSTRAINT fk_signatures_participant FOREIGN KEY (participant_id)
+       REFERENCES participants (id) ON DELETE CASCADE
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
@@ -145,6 +158,16 @@ const MIGRATIONS = [
             ADD COLUMN source ENUM('panitia','mandiri') NOT NULL DEFAULT 'panitia'
             AFTER ticket_type`,
   },
+  {
+    table: "events",
+    column: "form_config",
+    ddl: `ALTER TABLE events ADD COLUMN form_config MEDIUMTEXT NULL AFTER public_token`,
+  },
+  {
+    table: "participants",
+    column: "answers",
+    ddl: `ALTER TABLE participants ADD COLUMN answers MEDIUMTEXT NULL AFTER note`,
+  },
 ];
 
 async function hasColumn(table, column) {
@@ -164,9 +187,24 @@ async function migrate() {
   }
 }
 
+/**
+ * Zona waktu sesi MySQL, mis. DB_TIMEZONE=+08:00 (WITA).
+ * Jam check-in diisi oleh CURRENT_TIMESTAMP milik MySQL dan ditampilkan apa
+ * adanya, jadi zona waktu sesi menentukan jam yang terlihat di layar dan
+ * batas "hadir hari ini". Kosong = ikut pengaturan server MySQL.
+ */
+const DB_TIMEZONE = (process.env.DB_TIMEZONE || "").trim();
+if (DB_TIMEZONE && !/^[+-]\d{2}:\d{2}$/.test(DB_TIMEZONE)) {
+  throw new Error(`DB_TIMEZONE tidak valid: "${DB_TIMEZONE}". Contoh: +08:00 (WITA), +07:00 (WIB).`);
+}
+
 export async function initDb() {
   await ensureDatabase();
   pool = mysql.createPool(config);
+  if (DB_TIMEZONE) {
+    // Dijalankan sekali pada setiap koneksi baru di pool, sebelum query lain.
+    pool.on("connection", (conn) => conn.query("SET time_zone = ?", [DB_TIMEZONE]));
+  }
   for (const stmt of SCHEMA) await pool.query(stmt);
   await migrate();
   return pool;

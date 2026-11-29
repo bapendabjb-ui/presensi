@@ -10,13 +10,274 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/app.css" />
   <style>
+    /* ============================================================
+       Poster pendaftaran, dirancang langsung dalam ukuran A4 (mm).
+       Di layar, lembar A4 yang sama diperkecil agar muat — yang
+       terlihat persis yang tercetak.
+       ============================================================ */
     @page { size: A4 portrait; margin: 0 }
-    /* Poster selalu dicetak terang — tinta hitam di kertas putih. */
+
+    .sheet {
+      --brand: #6d45e4;
+      --brand-dark: #4d2ea2;
+      --ink: #18181b;
+      --muted: #52525b;
+      position: relative;
+      width: 210mm;
+      /* Sedikit di bawah 297mm: tepat 297mm bisa terbulatkan ke atas oleh
+         printer dan memunculkan halaman kedua yang kosong. */
+      height: 296mm;
+      overflow: hidden;
+      background: #fff;
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+      /* Warna latar ikut tercetak walau opsi "Grafis latar belakang" mati. */
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .sheet *, .sheet *::before, .sheet *::after { box-sizing: border-box }
+
+    .sheet .content {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 16mm 22mm 18mm;
+    }
+    .sheet .logo { display: block; flex-shrink: 0; height: 24mm; width: auto; margin-bottom: 7mm }
+    .sheet h1 {
+      margin: 0;
+      /* Warna tetap: jangan ikut warna judul aplikasi (berubah di mode gelap). */
+      color: var(--ink);
+      font-size: 30pt;
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      overflow-wrap: anywhere;
+    }
+    /* Nama acara panjang: judul diperkecil. Ukuran QR diatur fitQr() di bawah. */
+    .sheet.panjang h1 { font-size: 25pt }
+    .sheet .meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 2.5mm 6mm;
+      margin-top: 6mm;
+      font-size: 12.5pt;
+      font-weight: 600;
+    }
+    .sheet .meta span { display: inline-flex; align-items: center; gap: 2.2mm }
+    .sheet .meta svg { width: 4.8mm; height: 4.8mm; flex-shrink: 0 }
+
+    /* Kartu QR dengan sudut "bidik" seperti jendela pemindai kamera */
+    .sheet .qr {
+      position: relative;
+      margin-top: 14mm;
+      margin-bottom: 8mm; /* jarak minimum ke kotak tautan */
+      padding: 8mm;
+      background: #fff;
+      border-radius: 8mm;
+    }
+    .sheet .qr img { display: block; width: var(--qr, 124mm); height: var(--qr, 124mm) }
+    .sheet .qr i {
+      position: absolute;
+      width: 15mm;
+      height: 15mm;
+      border: 0 solid var(--brand);
+    }
+    .sheet .qr .tl { top: 0; left: 0; border-top-width: 1.8mm; border-left-width: 1.8mm; border-top-left-radius: 8mm }
+    .sheet .qr .tr { top: 0; right: 0; border-top-width: 1.8mm; border-right-width: 1.8mm; border-top-right-radius: 8mm }
+    .sheet .qr .bl { bottom: 0; left: 0; border-bottom-width: 1.8mm; border-left-width: 1.8mm; border-bottom-left-radius: 8mm }
+    .sheet .qr .br { bottom: 0; right: 0; border-bottom-width: 1.8mm; border-right-width: 1.8mm; border-bottom-right-radius: 8mm }
+
+    /* Tautan cadangan sebagai kotak penutup di dasar lembar */
+    .sheet .link {
+      margin-top: auto;
+      width: 100%;
+      max-width: 150mm;
+      padding: 5mm 8mm;
+      border-radius: 6mm;
+      background: #f4f2fe;
+    }
+    .sheet .link p { margin: 0 }
+    .sheet .link .label {
+      font-size: 8.5pt;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .sheet .link .url { margin-top: 2mm; font-size: 11pt; font-weight: 700; word-break: break-all }
+
+    /* Garis aksen di bawah judul (gaya Bingkai, Resmi Gelap, Meriah, Hitam Putih) */
+    .sheet .accent { width: 24mm; height: 1.8mm; border-radius: 1mm; background: var(--brand); margin-top: 6mm; flex-shrink: 0 }
+
+    /* ------------------------------- Gaya: Pita ------------------------------- */
+    .gaya-pita .band {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 122mm;
+      background: linear-gradient(135deg, #7a63f1 0%, #6d45e4 45%, #4d2ea2 100%);
+    }
+    .gaya-pita .band::before,
+    .gaya-pita .band::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      background: rgb(255 255 255 / 0.09);
+    }
+    .gaya-pita .band::before { width: 120mm; height: 120mm; top: -52mm; right: -38mm }
+    .gaya-pita .band::after { width: 70mm; height: 70mm; bottom: -30mm; left: -22mm }
+    .gaya-pita .foot {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 6mm;
+      background: linear-gradient(90deg, #7a63f1, #4d2ea2);
+    }
+    .gaya-pita h1 { color: #fff }
+    .gaya-pita .meta { color: rgb(255 255 255 / 0.88) }
+    .gaya-pita .qr { border: 0.5mm solid #ececf1; box-shadow: 0 5mm 14mm rgb(40 26 75 / 0.22) }
+
+    /* ------------------------------ Gaya: Bingkai ------------------------------ */
+    .gaya-bingkai .frame {
+      position: absolute;
+      inset: 10mm;
+      border: 2.4mm solid var(--brand);
+      border-radius: 10mm;
+    }
+    .gaya-bingkai .blob {
+      position: absolute;
+      width: 95mm;
+      height: 95mm;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgb(122 99 241 / 0.16), rgb(122 99 241 / 0) 70%);
+    }
+    .gaya-bingkai .b1 { top: -18mm; right: -18mm }
+    .gaya-bingkai .b2 { bottom: -22mm; left: -22mm }
+    .gaya-bingkai .content { padding: 22mm 26mm 22mm }
+    .gaya-bingkai .meta { color: var(--brand-dark) }
+    .gaya-bingkai .meta span { background: #f1eefe; border-radius: 99mm; padding: 2mm 5mm }
+    .gaya-bingkai .qr { border: 0.5mm solid #e4e4e7 }
+
+    /* ------------------------------- Gaya: Gelap ------------------------------- */
+    .gaya-gelap { background: linear-gradient(160deg, #281a4b 0%, #412c81 55%, #5e35c9 100%); color: #fff }
+    .gaya-gelap .orb { position: absolute; border-radius: 50%; background: rgb(255 255 255 / 0.06) }
+    .gaya-gelap .o1 { width: 150mm; height: 150mm; top: -60mm; left: -50mm }
+    .gaya-gelap .o2 { width: 110mm; height: 110mm; bottom: -40mm; right: -35mm }
+    .gaya-gelap h1 { color: #fff }
+    .gaya-gelap .meta { color: rgb(255 255 255 / 0.82) }
+    .gaya-gelap .link { background: rgb(255 255 255 / 0.08) }
+    .gaya-gelap .qr { box-shadow: 0 6mm 18mm rgb(0 0 0 / 0.35) }
+    .gaya-gelap .link .label { color: rgb(255 255 255 / 0.6) }
+
+    /* ---------------------- Gaya: Resmi (biru dongker & emas) ---------------------- */
+    .gaya-resmi { --brand: #c9a227 }
+    .gaya-resmi .band {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 122mm;
+      background: linear-gradient(160deg, #0b2447 0%, #163a6e 100%);
+    }
+    .gaya-resmi .band::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 2.4mm;
+      background: linear-gradient(90deg, #a87d12, #f1d27a 50%, #a87d12);
+    }
+    .gaya-resmi .foot {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 7mm;
+      background: #0b2447;
+      border-top: 1.6mm solid #d4a72c;
+    }
+    .gaya-resmi h1 { color: #fff }
+    .gaya-resmi .meta { color: #f3d98b }
+    .gaya-resmi .qr { border: 0.5mm solid #ece7d8; box-shadow: 0 5mm 14mm rgb(11 36 71 / 0.28) }
+    .gaya-resmi .link { background: #fbf6e8 }
+    .gaya-resmi .link .label { color: #8a6d1d }
+
+    /* -------------- Gaya: Resmi Gelap (tata letak Gelap, warna Resmi) -------------- */
+    .gaya-resmigelap {
+      --brand: #d4a72c;
+      background: linear-gradient(160deg, #061630 0%, #0b2447 50%, #163a6e 100%);
+      color: #fff;
+    }
+    .gaya-resmigelap .orb { position: absolute; border-radius: 50%; background: rgb(212 167 44 / 0.07) }
+    .gaya-resmigelap .o1 { width: 150mm; height: 150mm; top: -60mm; left: -50mm }
+    .gaya-resmigelap .o2 { width: 110mm; height: 110mm; bottom: -40mm; right: -35mm }
+    .gaya-resmigelap h1 { color: #fff }
+    .gaya-resmigelap .accent { width: 30mm; background: linear-gradient(90deg, #a87d12, #f1d27a 50%, #a87d12) }
+    .gaya-resmigelap .meta { color: #f3d98b }
+    .gaya-resmigelap .qr { box-shadow: 0 6mm 18mm rgb(0 0 0 / 0.4) }
+    .gaya-resmigelap .link { background: rgb(255 255 255 / 0.06); border: 0.35mm solid rgb(212 167 44 / 0.5) }
+    .gaya-resmigelap .link .label { color: #e6c460 }
+
+    /* ------------------------------ Gaya: Merah Putih ------------------------------ */
+    .gaya-merahputih { --brand: #c8102e }
+    .gaya-merahputih .band {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 130mm;
+      background: linear-gradient(170deg, #e0142f 0%, #b50d25 100%);
+      /* Tepi bawah miring, seperti bendera yang berkibar */
+      clip-path: polygon(0 0, 100% 0, 100% 80%, 0 100%);
+    }
+    .gaya-merahputih .foot { position: absolute; inset: auto 0 0 0; height: 6mm; background: #c8102e }
+    .gaya-merahputih h1 { color: #fff }
+    .gaya-merahputih .meta { color: rgb(255 255 255 / 0.9) }
+    .gaya-merahputih .qr { border: 0.5mm solid #f1e3e5; box-shadow: 0 5mm 14mm rgb(120 10 25 / 0.22) }
+    .gaya-merahputih .link { background: #fdeef0 }
+    .gaya-merahputih .link .label { color: #9b1b2e }
+
+    /* ------------------- Gaya: Meriah (konfeti warna lambang) ------------------- */
+    .gaya-meriah { --brand: #e0a526 }
+    .gaya-meriah .cf { position: absolute; display: block }
+    .gaya-meriah .content { padding: 22mm 26mm 20mm }
+    .gaya-meriah .accent { width: 34mm; background: linear-gradient(90deg, #e10016, #f6bd3e 50%, #88b71b) }
+    .gaya-meriah .meta { color: #b3121f }
+    .gaya-meriah .qr { border: 0.5mm solid #f1e6c8; box-shadow: 0 4mm 12mm rgb(150 100 0 / 0.16) }
+    .gaya-meriah .link { background: #fff7e0 }
+    .gaya-meriah .link .label { color: #9a6b00 }
+
+    /* ------------------- Gaya: Hitam Putih (hemat tinta) ------------------- */
+    .gaya-hitamputih { --brand: #18181b }
+    .gaya-hitamputih .frame {
+      position: absolute;
+      inset: 10mm;
+      border: 0.8mm solid #18181b;
+      border-radius: 4mm;
+    }
+    .gaya-hitamputih .frame::after {
+      content: "";
+      position: absolute;
+      inset: 1.6mm;
+      border: 0.25mm solid #18181b;
+      border-radius: 2.6mm;
+    }
+    .gaya-hitamputih .content { padding: 22mm 26mm 22mm }
+    .gaya-hitamputih .accent { height: 0.8mm }
+    .gaya-hitamputih .meta { color: #3f3f46 }
+    .gaya-hitamputih .qr { border: 0.4mm solid #d4d4d8 }
+    .gaya-hitamputih .link { background: none; border: 0.35mm solid #18181b }
+    .gaya-hitamputih .link .label { color: #52525b }
+
+    /* --------------------------------- Layar --------------------------------- */
+    #scaler { transform-origin: top left; width: 210mm }
+    #scaler .sheet { border-radius: 10px; box-shadow: 0 2px 4px rgb(16 16 20 / 0.06), 0 24px 60px -24px rgb(16 16 20 / 0.35) }
+
+    /* --------------------------------- Cetak --------------------------------- */
     @media print {
-      .poster { border: none !important; box-shadow: none !important;
-                width: 210mm; height: 297mm; border-radius: 0 !important }
-      .poster, .poster * { background-color: transparent !important }
-      .poster { background: #fff !important }
+      html, body { margin: 0 !important; padding: 0 !important; min-height: 0 !important;
+                   height: auto !important; background: #fff !important }
+      main { max-width: none !important; margin: 0 !important; padding: 0 !important }
+      #wrap { height: auto !important; max-width: none !important; margin: 0 !important }
+      #scaler { transform: none !important }
+      #scaler .sheet { border-radius: 0; box-shadow: none }
     }
   </style>
 </head>
@@ -25,33 +286,84 @@
   <div class="no-print sticky top-0 z-10 surface border-b line">
     <div class="max-w-3xl mx-auto px-5 h-14 flex items-center gap-3">
       <a href="/#/events" class="btn btn-ghost btn-sm"><i data-lucide="arrow-left" class="h-4 w-4"></i> Panel</a>
-      <p class="text-sm font-bold text-strong ml-1">Poster pendaftaran</p>
-      <div class="ml-auto flex gap-2">
-        <button id="theme" class="btn btn-ghost btn-icon" aria-label="Ganti tema">
-          <i data-lucide="sun-moon" class="h-4 w-4"></i>
-        </button>
-        <button onclick="print()" class="btn btn-primary btn-sm">
-          <i data-lucide="printer" class="h-4 w-4"></i> Cetak A4
-        </button>
+      <div class="ml-auto relative">
+        <select id="gaya" class="input h-9 w-auto text-[13px] pr-9" aria-label="Gaya poster"></select>
       </div>
+      <button id="theme" class="btn btn-ghost btn-icon" aria-label="Ganti tema">
+        <i data-lucide="sun-moon" class="h-4 w-4"></i>
+      </button>
+      <button onclick="print()" class="btn btn-primary btn-sm">
+        <i data-lucide="printer" class="h-4 w-4"></i> Cetak A4
+      </button>
     </div>
   </div>
 
   <main class="max-w-3xl mx-auto p-5 sm:p-8">
     <div id="root"></div>
-    <p class="no-print text-center text-[12px] text-muted mt-5">
-      Tempel di meja registrasi atau pintu masuk. Pengunjung memindai QR ini dengan kamera HP.
-    </p>
   </main>
+  <!-- Sumber lambang: alamatnya diberi awalan sub-folder & ?v= oleh server, lalu dipakai skrip. -->
+  <img id="lambang-src" src="/img/lambang.webp" alt="" hidden />
 
   <script src="/vendor/lucide.min.js"></script>
   <script src="/js/theme.js"></script>
   <script src="/js/ui.js"></script>
   <script>
     (async function () {
-      const { api, esc, fmtDayLong, fmtTime, emptyState } = window.UI;
+      const { appUrl, api, esc, fmtDayLong, fmtTime, emptyState } = window.UI;
       const id = location.pathname.split("/").pop();
       const root = document.getElementById("root");
+
+      /* Daftar gaya poster: [kode, label di dropdown]. */
+      const GAYA = [
+        ["pita", "Pita"],
+        ["bingkai", "Bingkai"],
+        ["gelap", "Gelap"],
+        ["resmi", "Resmi"],
+        ["resmigelap", "Resmi Gelap"],
+        ["merahputih", "Merah Putih"],
+        ["meriah", "Meriah"],
+        ["hitamputih", "Hitam Putih"],
+      ];
+      const KODE_GAYA = GAYA.map(([kode]) => kode);
+      /** Gaya yang memakai garis aksen di bawah judul. */
+      const BERAKSEN = new Set(["bingkai", "resmigelap", "meriah", "hitamputih"]);
+
+      /**
+       * Konfeti untuk gaya Meriah, di tepi kiri-kanan dan atas-bawah supaya
+       * tidak menimpa isi. Acaknya berbenih tetap: susunannya sama setiap
+       * kali dibuka/dicetak.
+       */
+      function konfeti() {
+        let benih = 20261203;
+        const acak = () => ((benih = (Math.imul(benih, 1664525) + 1013904223) >>> 0) / 4294967296);
+        const warna = ["#e10016", "#f6bd3e", "#88b71b", "#6d45e4", "#f6bd3e"];
+        let html = "";
+        for (let i = 0; i < 90; i++) {
+          const zona = i % 4;
+          const x = zona === 0 ? acak() * 17 : zona === 1 ? 193 + acak() * 17 : acak() * 210;
+          const y = zona === 2 ? acak() * 13 : zona === 3 ? 283 + acak() * 13 : acak() * 296;
+          const w = 1.6 + acak() * 3.6;
+          const h = acak() < 0.5 ? w : w * 0.42;
+          html +=
+            '<span class="cf" style="left:' + x.toFixed(1) + "mm;top:" + y.toFixed(1) + "mm;width:" +
+            w.toFixed(1) + "mm;height:" + h.toFixed(1) + "mm;background:" + warna[Math.floor(acak() * warna.length)] +
+            ";border-radius:" + (acak() < 0.35 ? "50%" : "0.4mm") + ";transform:rotate(" +
+            Math.floor(acak() * 180) + 'deg)"></span>';
+        }
+        return html;
+      }
+
+      /** Hiasan latar tiap gaya (di belakang isi). */
+      const HIASAN = {
+        pita: '<div class="band"></div><div class="foot"></div>',
+        bingkai: '<div class="blob b1"></div><div class="blob b2"></div><div class="frame"></div>',
+        gelap: '<div class="orb o1"></div><div class="orb o2"></div>',
+        resmi: '<div class="band"></div><div class="foot"></div>',
+        resmigelap: '<div class="orb o1"></div><div class="orb o2"></div>',
+        merahputih: '<div class="band"></div><div class="foot"></div>',
+        meriah: konfeti(),
+        hitamputih: '<div class="frame"></div>',
+      };
 
       try {
         const event = await api.get("/api/events/" + id);
@@ -62,43 +374,91 @@
           );
         }
 
-        const url = location.origin + "/daftar/" + event.public_token;
+        const url = location.origin + appUrl("/daftar/" + event.public_token);
+        const lambang = document.getElementById("lambang-src").getAttribute("src");
+        const qrSrc = appUrl("/api/events/" + event.id + "/register-qr.png?size=1200");
 
         root.innerHTML =
-          '<div class="poster card mx-auto p-12 text-center" style="max-width:640px">' +
-            '<p class="text-[11px] font-extrabold uppercase tracking-[0.22em] text-brand-500">' +
-              (event.self_register === "hadir" ? "Daftar &amp; Check-in" : "Pendaftaran Peserta") + "</p>" +
+          '<div id="wrap" class="mx-auto" style="max-width:640px"><div id="scaler"><div id="sheet" class="sheet"></div></div></div>';
+        const wrap = document.getElementById("wrap");
+        const scaler = document.getElementById("scaler");
+        const sheet = document.getElementById("sheet");
 
-            '<h1 class="text-[34px] font-extrabold leading-[1.12] mt-4 break-words">' + esc(event.name) + "</h1>" +
+        // Dropdown gaya di bilah atas (tampilannya diganti dropdown custom oleh ui.js).
+        const pemilih = document.getElementById("gaya");
+        pemilih.innerHTML = GAYA.map(([kode, label]) =>
+          '<option value="' + kode + '">' + label + "</option>").join("");
 
-            '<p class="text-[15px] text-muted mt-3">' +
-              (event.starts_at ? esc(fmtDayLong(event.starts_at)) + " · " + esc(fmtTime(event.starts_at)) : "") +
-            "</p>" +
-            (event.location ? '<p class="text-[15px] text-muted mt-1">' + esc(event.location) + "</p>" : "") +
+        const meta =
+          (event.starts_at
+            ? '<span><i data-lucide="calendar"></i>' +
+              esc(fmtDayLong(event.starts_at)) + " · " + esc(fmtTime(event.starts_at)) + "</span>"
+            : "") +
+          (event.location ? '<span><i data-lucide="map-pin"></i>' + esc(event.location) + "</span>" : "");
 
-            '<div class="my-9 inline-block p-5 bg-white rounded-3xl border-2 line">' +
-              '<img id="qr" alt="QR pendaftaran" class="block" style="width:300px;height:300px" />' +
-            "</div>" +
+        function render(gaya) {
+          sheet.className = "sheet gaya-" + gaya + (event.name.length > 55 ? " panjang" : "");
+          sheet.innerHTML =
+            HIASAN[gaya] +
+            '<div class="content">' +
+              '<img class="logo" src="' + lambang + '" alt="Lambang Kota Banjarbaru" />' +
+              "<h1>" + esc(event.name) + "</h1>" +
+              (BERAKSEN.has(gaya) ? '<div class="accent"></div>' : "") +
+              (meta ? '<div class="meta">' + meta + "</div>" : "") +
+              '<div class="qr"><img src="' + qrSrc + '" alt="QR pendaftaran" />' +
+                '<i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>' +
+              '<div class="link"><p class="label">Atau buka tautan ini</p>' +
+                '<p class="url">' + esc(url) + "</p></div>" +
+            "</div>";
+          lucide.createIcons({ nameAttr: "data-lucide" });
 
-            '<p class="text-2xl font-extrabold text-strong">Pindai untuk mendaftar</p>' +
-            '<p class="text-[15px] text-muted mt-2 leading-relaxed max-w-sm mx-auto">' +
-              "Arahkan kamera HP ke kode di atas, lalu isi nama dan kontak Anda." +
-            "</p>" +
+          pemilih.value = gaya;
+          localStorage.posterGaya = gaya;
+          fitQr();
+          fit();
+        }
 
-            '<div class="mt-8 pt-6 border-t line">' +
-              '<p class="text-[11px] font-bold uppercase tracking-wider text-muted">Atau buka tautan ini</p>' +
-              '<p class="text-[13px] font-bold text-strong mt-2 break-all">' + esc(url) + "</p>" +
-            "</div>" +
-          "</div>";
+        /**
+         * QR sebesar mungkin, tetapi semua isi harus muat di satu lembar:
+         * mulai 124mm, diperkecil 4mm sampai tidak ada yang meluber
+         * (nama acara panjang, lokasi panjang, dsb.).
+         */
+        function fitQr() {
+          const content = sheet.querySelector(".content");
+          const last = content.lastElementChild;
+          // Batasnya tepi dalam (tanpa padding bawah): isi yang masuk ke area
+          // padding sudah keluar dari bingkai/garis dasar. offsetTop/Height
+          // adalah ukuran tata letak, tidak terpengaruh skala pratinjau.
+          const meluber = () =>
+            last.offsetTop + last.offsetHeight >
+            content.clientHeight - parseFloat(getComputedStyle(content).paddingBottom) + 0.5;
+          let mm = 124;
+          sheet.style.setProperty("--qr", mm + "mm");
+          while (meluber() && mm > 70) {
+            mm -= 4;
+            sheet.style.setProperty("--qr", mm + "mm");
+          }
+        }
 
-        // QR dibuat di sisi klien memakai endpoint QR generik milik server.
-        document.getElementById("qr").src =
-          "/api/events/" + event.id + "/register-qr.png?size=600";
+        /* Lembar A4 diperkecil agar muat di layar (tidak berlaku saat cetak). */
+        function fit() {
+          const scale = Math.min(1, wrap.clientWidth / sheet.offsetWidth);
+          scaler.style.transform = "scale(" + scale + ")";
+          wrap.style.height = sheet.offsetHeight * scale + "px";
+        }
+        window.addEventListener("resize", fit);
 
+        pemilih.addEventListener("change", () => render(pemilih.value));
+
+        const pilihan = new URLSearchParams(location.search).get("gaya") || localStorage.posterGaya;
+        render(KODE_GAYA.includes(pilihan) ? pilihan : "pita");
+        // Lebar baris judul bergantung pada font; ukur ulang setelah font termuat.
+        document.fonts.ready.then(() => { fitQr(); fit(); });
         document.title = "Poster · " + event.name;
       } catch (err) {
         root.innerHTML = '<div class="card">' +
           emptyState({ icon: "qr-code", title: "Poster belum bisa dibuat", message: err.message }) + "</div>";
+        lucide.createIcons({ nameAttr: "data-lucide" });
       }
 
       lucide.createIcons({ nameAttr: "data-lucide" });

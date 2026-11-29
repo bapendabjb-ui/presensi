@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
+import { BASE_PATH, url } from "./base.js";
 
 const COOKIE = "presensi_sid";
+const COOKIE_PATH = BASE_PATH || "/";
 const MAX_AGE_MS = 1000 * 60 * 60 * 12; // 12 jam
 
 function secret() {
@@ -42,14 +44,18 @@ export function issueSession(res, name = "Admin") {
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    // Ikuti protokol permintaan, bukan NODE_ENV: di server kantor yang masih
+    // http://, cookie ber-flag Secure akan dibuang browser dan login tidak
+    // pernah "menempel". Di balik HTTPS (Railway / Let's Encrypt) req.secure
+    // bernilai true lewat X-Forwarded-Proto, karena "trust proxy" aktif.
+    secure: res.req.secure,
     maxAge: MAX_AGE_MS,
-    path: "/",
+    path: COOKIE_PATH,
   });
 }
 
 export function clearSession(res) {
-  res.clearCookie(COOKIE, { path: "/" });
+  res.clearCookie(COOKIE, { path: COOKIE_PATH });
 }
 
 export function currentUser(req) {
@@ -67,7 +73,7 @@ export function requireAuth(req, res, next) {
 /** Guard untuk halaman — arahkan ke /login. */
 export function requirePage(req, res, next) {
   const user = currentUser(req);
-  if (!user) return res.redirect("/login?next=" + encodeURIComponent(req.originalUrl));
+  if (!user) return res.redirect(url("/login") + "?next=" + encodeURIComponent(req.originalUrl));
   req.user = user;
   next();
 }

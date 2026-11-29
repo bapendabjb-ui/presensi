@@ -1,0 +1,2 @@
+# Skrip deploy dijalankan bash di server Linux — harus LF, bukan CRLF Windows.
+*.sh text eol=lf

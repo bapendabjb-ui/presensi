@@ -46,6 +46,17 @@ router.get("/:id/qr.png", async (req, res) => {
 
 router.use(requireAuth);
 
+/* ------------- Gambar tanda tangan dari form pendaftaran (khusus panitia) ------------- */
+router.get("/:id/signatures/:fieldId.png", async (req, res) => {
+  const row = await one(
+    "SELECT image FROM signatures WHERE participant_id = ? AND field_id = ? LIMIT 1",
+    [req.params.id, req.params.fieldId]
+  );
+  if (!row) return res.status(404).send("Not found");
+  // Tanda tangan tidak pernah diubah setelah tersimpan (INSERT IGNORE).
+  res.type("png").set("Cache-Control", "private, max-age=3600").send(row.image);
+});
+
 /* ---------------------------- Daftar & pencarian ---------------------------- */
 router.get("/", async (req, res) => {
   const { event_id, q = "", status = "", limit = 500, offset = 0 } = req.query;
@@ -130,8 +141,8 @@ router.delete("/:id", async (req, res) => {
 const FIELD_ALIASES = {
   name: ["nama", "name", "nama peserta", "nama lengkap", "fullname", "full name"],
   email: ["email", "e-mail", "surel"],
-  phone: ["phone", "telepon", "no hp", "nohp", "hp", "whatsapp", "wa", "telp"],
-  org: ["org", "instansi", "organisasi", "perusahaan", "asal", "institusi", "company"],
+  phone: ["phone", "telepon", "nomor telepon", "no telepon", "no hp", "nohp", "hp", "whatsapp", "wa", "telp"],
+  org: ["org", "alamat", "address", "instansi", "organisasi", "perusahaan", "asal", "institusi", "company"],
   ticket_type: ["tipe", "tipe tiket", "kategori", "ticket", "ticket type", "jenis"],
   note: ["note", "catatan", "keterangan"],
 };
