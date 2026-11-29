@@ -155,13 +155,25 @@ echo "==> Reload Nginx"
 "$NGINX" -s reload
 sleep 1
 
-if curl -fsS -H "Host: ${HOST_PUBLIK}" "http://127.0.0.1${BASE}/healthz" >/dev/null 2>&1; then
+# Pemeriksaan dari dalam server. Situs yang "listen" ke IP tertentu (mis.
+# 10.10.10.5) tidak terjangkau lewat 127.0.0.1, dan server sering tidak bisa
+# memanggil IP publiknya sendiri (NAT) - jadi hasil gagal di sini belum tentu
+# berarti salah. Konfigurasi sudah lolos nginx -t dan sudah aktif.
+sukses=""
+for alamat in "http://127.0.0.1${BASE}/healthz" "http://${HOST_PUBLIK}${BASE}/healthz"; do
+  if curl -fsS -m 5 -H "Host: ${HOST_PUBLIK}" "$alamat" >/dev/null 2>&1; then sukses=1; break; fi
+done
+for ip in $(awk '$1=="listen" { sub(/;$/, "", $2); split($2, a, ":"); if (a[1] ~ /^[0-9.]+$/ && a[2] != "") print a[1] }' "$KONF"); do
+  [ -n "$sukses" ] && break
+  curl -fsS -m 5 -H "Host: ${HOST_PUBLIK}" "http://${ip}${BASE}/healthz" >/dev/null 2>&1 && sukses=1
+done
+
+echo
+echo "=============================================================="
+echo " Selesai. Buka: http://${HOST_PUBLIK}${BASE}/"
+if [ -z "$sukses" ]; then
   echo
-  echo "=============================================================="
-  echo " Selesai. Buka: http://${HOST_PUBLIK}${BASE}/"
-  echo "=============================================================="
-else
-  echo "Nginx sudah di-reload, tetapi http://${HOST_PUBLIK}${BASE}/healthz belum menjawab." >&2
-  echo "Periksa apakah situs di $KONF memang melayani alamat ${HOST_PUBLIK}." >&2
-  exit 1
+  echo " (Dari dalam server alamat itu tidak bisa diperiksa - wajar bila"
+  echo "  situs memakai IP lokal/NAT. Pastikan dengan membukanya di browser.)"
 fi
+echo "=============================================================="
