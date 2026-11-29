@@ -101,17 +101,45 @@ echo "==> [3/4] Database"
 if [ -n "$(nilai_env MYSQL_URL)" ] || [ -n "$(nilai_env MYSQLHOST)" ]; then
   echo ".env sudah menunjuk ke database - tidak dibuat ulang."
 else
-  echo "Password root MySQL ada di aaPanel -> Databases -> Root password."
-  read -rsp "Password root MySQL: " MYSQL_PWD
-  echo
-  export MYSQL_PWD
+  # Masuk sebagai root dicoba berurutan:
+  #   1. socket lokal tanpa password (MariaDB dengan auth unix_socket);
+  #   2. socket lokal dengan password - sebagian server hanya mengizinkan
+  #      root@localhost, bukan root@127.0.0.1;
+  #   3. TCP 127.0.0.1 dengan password.
+  # Cara yang berhasil dipakai untuk semua perintah berikutnya.
+  lewat_socket_tanpa_pwd() { env -u MYSQL_PWD mysql --protocol=socket -u root -N -B -e "$1"; }
+  lewat_socket() { mysql --protocol=socket -u root -N -B -e "$1"; }
+  lewat_tcp() { mysql -h "$DB_HOST" -P "$DB_PORT" -u root -N -B -e "$1"; }
 
-  sql() { mysql -h "$DB_HOST" -P "$DB_PORT" -u root -N -B -e "$1"; }
+  CARA=""
+  if lewat_socket_tanpa_pwd "SELECT 1" >/dev/null 2>&1; then
+    CARA=lewat_socket_tanpa_pwd
+    echo "Masuk ke MySQL sebagai root lewat socket lokal (tanpa password)."
+  else
+    echo "Password root MySQL ada di aaPanel -> Databases -> Root password."
+    echo "Salin dari sana lalu tempel (klik kanan) - saat ditempel memang tidak ada yang tampil."
+    read -rsp "Password root MySQL: " MYSQL_PWD
+    echo
+    # Spasi/baris baru yang ikut tersalin membuat password salah.
+    MYSQL_PWD="$(printf '%s' "$MYSQL_PWD" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    export MYSQL_PWD
+    if lewat_socket "SELECT 1" >/dev/null 2>&1; then
+      CARA=lewat_socket
+    elif lewat_tcp "SELECT 1" >/dev/null 2>&1; then
+      CARA=lewat_tcp
+    fi
+  fi
 
-  if ! sql "SELECT 1" >/dev/null; then
-    echo "Gagal masuk ke MySQL sebagai root. Periksa passwordnya." >&2
+  if [ -z "$CARA" ]; then
+    echo >&2
+    echo "Gagal masuk ke MySQL sebagai root (lewat socket lokal maupun ${DB_HOST})." >&2
+    echo "Hampir pasti passwordnya tidak cocok:" >&2
+    echo "  - salin ulang dari aaPanel -> Databases -> Root password, jangan diketik ulang;" >&2
+    echo "  - JANGAN mengganti password root bila SIP/EPBB memakai akun root." >&2
+    echo "Setelah itu jalankan lagi: bash deploy/pasang.sh" >&2
     exit 1
   fi
+  sql() { "$CARA" "$1"; }
   if [ "$(sql "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='${NAMA_DB}'")" != "0" ]; then
     echo "Database '${NAMA_DB}' sudah ada. Tidak ada yang diubah." >&2
     echo "Pakai nama lain: NAMA_DB=presensi2 NAMA_USER=presensi2 bash deploy/pasang.sh" >&2
