@@ -156,6 +156,7 @@ scripts/
   seed.js               Data contoh
 deploy/
   pasang.sh             Pemasangan pertama di server kantor (.env, database, PM2)
+  pasang-nginx.sh       Sisipkan blok Nginx /presensi ke situs aaPanel (dengan cadangan & nginx -t)
   perbarui.sh           Tarik kode terbaru, build, reload
   ecosystem.config.cjs  Konfigurasi PM2
 docs/

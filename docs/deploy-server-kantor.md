@@ -112,6 +112,18 @@ Bila skrip berhenti karena galat, perbaiki penyebabnya lalu salin baris yang sam
 
 ## Langkah 3 — Hubungkan `/presensi` lewat Nginx
 
+**Cara cepat (disarankan):** di Terminal, jalankan
+
+```bash
+cd /www/wwwroot/36.91.46.42/presensi && bash deploy/pasang-nginx.sh
+```
+
+Skrip ini membuat cadangan konfigurasi situs, menyisipkan blok di bawah di tempat yang tepat,
+memeriksanya dengan `nginx -t` (bila gagal, cadangan langsung dikembalikan — SIP & EPBB tidak
+terganggu), lalu me-reload Nginx. Aman dijalankan ulang; bloknya tidak akan tersisip dua kali.
+
+**Cara manual**, bila ingin menyunting sendiri:
+
 > **Jangan** memakai tab *Reverse proxy* aaPanel dengan direktori `/` pada situs `36.91.46.42`.
 > Cara itu meneruskan **semua** alamat, termasuk SIP dan EPBB, ke Presensi.
 
