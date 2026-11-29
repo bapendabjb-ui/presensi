@@ -4,7 +4,11 @@
 # (Langkah 3 docs/deploy-server-kantor.md, tanpa menyunting konfigurasi manual.)
 #
 #   cd /www/wwwroot/36.91.46.42/presensi && bash deploy/pasang-nginx.sh
-#   bash deploy/pasang-nginx.sh nama-situs     (bila situsnya bukan 36.91.46.42)
+#
+# Konfigurasi situs dicari otomatis: berkas di /www/server/panel/vhost/nginx/
+# yang "root"-nya folder induk aplikasi ini (mis. /www/wwwroot/36.91.46.42) —
+# nama situs di aaPanel tidak harus sama dengan nama foldernya. Bila perlu,
+# tunjuk langsung: bash deploy/pasang-nginx.sh 10.10.10.5   (nama berkas .conf)
 #
 # Yang dikerjakan:
 #   1. membuat cadangan konfigurasi Nginx situs;
@@ -18,10 +22,48 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-SITUS="${1:-36.91.46.42}"
-KONF="${KONF:-/www/server/panel/vhost/nginx/${SITUS}.conf}"
+VHOST_DIR="${VHOST_DIR:-/www/server/panel/vhost/nginx}"
 NGINX="${NGINX:-/www/server/nginx/sbin/nginx}"
 [ -x "$NGINX" ] || NGINX="$(command -v nginx || true)"
+
+# Folder situs = folder induk aplikasi. Nama foldernya dipakai sebagai alamat
+# untuk pemeriksaan akhir (mis. 36.91.46.42), kecuali diatur lewat HOST_PUBLIK.
+SITE_ROOT="$(cd .. && pwd)"
+HOST_PUBLIK="${HOST_PUBLIK:-$(basename "$SITE_ROOT")}"
+
+# Berkas .conf yang memuat "root <SITE_ROOT>;" (garis miring di akhir diabaikan).
+cari_konf() {
+  awk -v r="$SITE_ROOT" '
+    $1 == "root" { p = $2; sub(/;$/, "", p); sub(/\/$/, "", p); if (p == r) print FILENAME }
+  ' "$VHOST_DIR"/*.conf 2>/dev/null | sort -u
+}
+
+if [ -n "${KONF:-}" ]; then
+  :
+elif [ -n "${1:-}" ]; then
+  KONF="$VHOST_DIR/${1%.conf}.conf"
+else
+  CALON="$(cari_konf)"
+  JUMLAH="$(printf '%s' "$CALON" | grep -c . || true)"
+  if [ "$JUMLAH" = "1" ]; then
+    KONF="$CALON"
+  else
+    if [ "$JUMLAH" = "0" ]; then
+      echo "Tidak ada situs Nginx yang folder root-nya $SITE_ROOT." >&2
+    else
+      echo "Lebih dari satu situs memakai folder root $SITE_ROOT:" >&2
+      printf '  %s\n' $CALON >&2
+    fi
+    echo "Daftar situs (berkas -> root / server_name):" >&2
+    for f in "$VHOST_DIR"/*.conf; do
+      r="$(awk '$1=="root"{print $2; exit}' "$f" 2>/dev/null)"
+      s="$(awk '$1=="server_name"{$1=""; print; exit}' "$f" 2>/dev/null)"
+      [ -n "$r$s" ] && printf '  %s -> %s /%s\n' "$(basename "$f" .conf)" "${r%;}" "${s%;}" >&2
+    done
+    echo "Tunjuk berkasnya langsung: bash deploy/pasang-nginx.sh <nama-berkas-tanpa-.conf>" >&2
+    exit 1
+  fi
+fi
 
 nilai_env() { { grep -E "^$1=" .env || true; } | tail -1 | cut -d= -f2- | sed -E "s/^[\"'](.*)[\"']$/\1/"; }
 
@@ -113,13 +155,13 @@ echo "==> Reload Nginx"
 "$NGINX" -s reload
 sleep 1
 
-if curl -fsS -H "Host: ${SITUS}" "http://127.0.0.1${BASE}/healthz" >/dev/null 2>&1; then
+if curl -fsS -H "Host: ${HOST_PUBLIK}" "http://127.0.0.1${BASE}/healthz" >/dev/null 2>&1; then
   echo
   echo "=============================================================="
-  echo " Selesai. Buka: http://${SITUS}${BASE}/"
+  echo " Selesai. Buka: http://${HOST_PUBLIK}${BASE}/"
   echo "=============================================================="
 else
-  echo "Nginx sudah di-reload, tetapi http://${SITUS}${BASE}/healthz belum menjawab." >&2
-  echo "Periksa apakah situs ${SITUS} di aaPanel memang melayani alamat ini." >&2
+  echo "Nginx sudah di-reload, tetapi http://${HOST_PUBLIK}${BASE}/healthz belum menjawab." >&2
+  echo "Periksa apakah situs di $KONF memang melayani alamat ${HOST_PUBLIK}." >&2
   exit 1
 fi
