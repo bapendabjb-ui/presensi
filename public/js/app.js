@@ -3,7 +3,7 @@
    ============================================================ */
 (function () {
   const {
-    appUrl, api, esc, toast, modal, confirmDialog, answerText, answerLines, signatureUrl,
+    appUrl, api, esc, toast, modal, confirmDialog, copyText, answerText, answerLines, signatureUrl,
     fmtDate, fmtTime, fmtDayLong, fmtRelative, fmtNumber,
     initials, avatarTone, areaChart, progressRing, animateRings, emptyState,
   } = window.UI;
@@ -495,14 +495,12 @@
           '<i data-lucide="printer" class="h-4 w-4"></i> Cetak poster A4</a>',
       onMount(wrap) {
         wrap.querySelector("#pub-copy").addEventListener("click", async () => {
+          if (await copyText(url)) return toast("Tautan disalin.");
+          // Browser menolak menyalin otomatis — sorot teksnya untuk disalin manual.
           const input = wrap.querySelector("#pub-url");
-          try {
-            await navigator.clipboard.writeText(url);
-          } catch {
-            // Clipboard API butuh HTTPS — pilih teksnya supaya bisa disalin manual.
-            input.select();
-          }
-          toast("Tautan disalin.");
+          input.focus();
+          input.select();
+          toast("Tautan sudah disorot. Tekan Ctrl+C untuk menyalin.", "warning");
         });
 
         const qrImg = wrap.querySelector("#pub-qr");

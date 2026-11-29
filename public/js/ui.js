@@ -899,6 +899,47 @@
     }
   });
 
+  /* ------------------------------ Salin ------------------------------ */
+  /**
+   * Salin teks ke clipboard. navigator.clipboard hanya ada di halaman HTTPS
+   * (atau localhost) — di server kantor yang masih http:// ia tidak tersedia,
+   * jadi dipakai cara lama: pilih teks lalu execCommand("copy").
+   * @returns {Promise<boolean>} true bila berhasil tersalin.
+   */
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch { /* lanjut ke cara lama */ }
+    }
+
+    const span = document.createElement("span");
+    span.textContent = text;
+    span.style.cssText =
+      "position:fixed;top:0;left:0;white-space:pre;clip:rect(0,0,0,0);" +
+      "user-select:text;-webkit-user-select:text";
+    document.body.appendChild(span);
+    const selection = window.getSelection();
+    const sebelumnya = selection.rangeCount ? selection.getRangeAt(0) : null;
+    const range = document.createRange();
+    range.selectNodeContents(span);
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+
+    selection.removeAllRanges();
+    if (sebelumnya) selection.addRange(sebelumnya);
+    span.remove();
+    return ok;
+  }
+
   /* ------------------- Jawaban form pendaftaran -------------------- */
   /** Satu jawaban sebagai teks tampilan. Tanda tangan ditangani terpisah (gambar). */
   function answerText(field, value) {
@@ -924,7 +965,7 @@
   }
 
   window.UI = {
-    appUrl, api, esc, toast, modal, confirmDialog,
+    appUrl, api, esc, toast, modal, confirmDialog, copyText,
     answerText, answerLines, signatureUrl,
     fmtDate, fmtTime, fmtDayLong, fmtDateFull, fmtRelative, fmtNumber, toDate,
     initials, avatarTone, areaChart, progressRing, animateRings, emptyState,
