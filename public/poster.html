@@ -9,14 +9,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/app.css" />
+  <!-- Ukuran kertas cetak; diganti sementara oleh tombol Cetak A5. -->
+  <style id="kertas">@page { size: A4 portrait; margin: 0 }</style>
   <style>
     /* ============================================================
        Poster pendaftaran, dirancang langsung dalam ukuran A4 (mm).
        Di layar, lembar A4 yang sama diperkecil agar muat — yang
        terlihat persis yang tercetak.
        ============================================================ */
-    @page { size: A4 portrait; margin: 0 }
-
     .sheet {
       --brand: #6d45e4;
       --brand-dark: #4d2ea2;
@@ -289,8 +289,42 @@
     #scaler { transform-origin: top left; width: 210mm }
     #scaler .sheet { border-radius: 10px; box-shadow: 0 2px 4px rgb(16 16 20 / 0.06), 0 24px 60px -24px rgb(16 16 20 / 0.35) }
 
+    /* ------------------------- Cetak A5 (15 x 20 cm) -------------------------
+       Dua poster rebah (20 x 15 cm) bertumpuk dalam satu lembar F4/Folio atau
+       Legal. Tata letaknya sama dengan A4, hanya lembarnya 222 x 296 mm
+       (berbanding 15 : 20) lalu diperkecil 200/296. */
+    #a5 { display: none }
+    #a5 .lembar {
+      position: relative;
+      width: 200mm;
+      height: 150mm;
+      margin: 0 auto 5mm;
+      /* Satu kesatuan: tidak boleh terpotong di pergantian halaman. */
+      contain: strict;
+      break-inside: avoid;
+    }
+    #a5 .lembar:last-child { margin-bottom: 0 }
+    #a5 .sheet {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 222mm;
+      transform-origin: 0 0;
+      transform: translateY(150mm) rotate(-90deg) scale(0.675676);
+    }
+    /* Garis potong */
+    #a5 .lembar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      border: 0.2mm dashed #8a8a94;
+    }
+
     /* --------------------------------- Cetak --------------------------------- */
     @media print {
+      body.cetak-a5 #wrap { display: none }
+      body.cetak-a5 #a5 { display: block; padding-top: 10mm }
       html, body { margin: 0 !important; padding: 0 !important; min-height: 0 !important;
                    height: auto !important; background: #fff !important }
       main { max-width: none !important; margin: 0 !important; padding: 0 !important }
@@ -303,22 +337,30 @@
 <body class="font-sans surface-page min-h-screen">
 
   <div class="no-print sticky top-0 z-10 surface border-b line">
-    <div class="max-w-3xl mx-auto px-5 h-14 flex items-center gap-3">
-      <a href="/#/events" class="btn btn-ghost btn-sm"><i data-lucide="arrow-left" class="h-4 w-4"></i> Panel</a>
+    <div class="max-w-3xl mx-auto px-3 sm:px-5 h-14 flex items-center gap-2">
+      <a href="/#/events" class="btn btn-ghost btn-sm" aria-label="Kembali ke panel"><i data-lucide="arrow-left" class="h-4 w-4"></i> <span class="hidden sm:inline">Panel</span></a>
       <div class="ml-auto relative">
         <select id="gaya" class="input h-9 w-auto text-[13px] pr-9" aria-label="Gaya poster"></select>
       </div>
       <button id="theme" class="btn btn-ghost btn-icon" aria-label="Ganti tema">
         <i data-lucide="sun-moon" class="h-4 w-4"></i>
       </button>
+      <button id="cetak-a5" class="btn btn-outline btn-sm" disabled title="15 x 20 cm, 2 poster per lembar F4 / Legal">
+        <i data-lucide="printer" class="h-4 w-4"></i> <span class="hidden sm:inline">Cetak</span> A5
+      </button>
       <button onclick="print()" class="btn btn-primary btn-sm">
-        <i data-lucide="printer" class="h-4 w-4"></i> Cetak A4
+        <i data-lucide="printer" class="h-4 w-4"></i> <span class="hidden sm:inline">Cetak</span> A4
       </button>
     </div>
   </div>
 
   <main class="max-w-3xl mx-auto p-5 sm:p-8">
     <div id="root"></div>
+    <div id="a5"></div>
+    <p id="info-a5" class="no-print hidden text-[13px] text-muted text-center leading-relaxed mt-5">
+      <b>Cetak A5</b> berukuran 15 × 20 cm, dua poster per lembar. Di jendela cetak pilih kertas
+      <b>F4/Folio</b> atau <b>Legal</b> dengan skala <b>100%</b>, lalu potong di garis putus-putus.
+    </p>
   </main>
   <!-- Sumber lambang: alamatnya diberi awalan sub-folder & ?v= oleh server, lalu dipakai skrip. -->
   <img id="lambang-src" src="/img/lambang.webp" alt="" hidden />
@@ -352,14 +394,14 @@
        * tidak menimpa isi. Acaknya berbenih tetap: susunannya sama setiap
        * kali dibuka/dicetak.
        */
-      function konfeti() {
+      function konfeti(lebar = 210) {
         let benih = 20261203;
         const acak = () => ((benih = (Math.imul(benih, 1664525) + 1013904223) >>> 0) / 4294967296);
         const warna = ["#e10016", "#f6bd3e", "#88b71b", "#6d45e4", "#f6bd3e"];
         let html = "";
         for (let i = 0; i < 90; i++) {
           const zona = i % 4;
-          const x = zona === 0 ? acak() * 17 : zona === 1 ? 193 + acak() * 17 : acak() * 210;
+          const x = zona === 0 ? acak() * 17 : zona === 1 ? lebar - 17 + acak() * 17 : acak() * lebar;
           const y = zona === 2 ? acak() * 13 : zona === 3 ? 283 + acak() * 13 : acak() * 296;
           const w = 1.6 + acak() * 3.6;
           const h = acak() < 0.5 ? w : w * 0.42;
@@ -471,11 +513,59 @@
 
         pemilih.addEventListener("change", () => render(pemilih.value));
 
+        /* ---------------------------- Cetak A5 ---------------------------- */
+        const a5 = document.getElementById("a5");
+        const kertas = document.getElementById("kertas");
+        const kertasA4 = kertas.textContent;
+        const tombolA5 = document.getElementById("cetak-a5");
+
+        /**
+         * Salinan lembar A4 yang sedang tampil. Lembarnya sedikit lebih lebar,
+         * jadi kerapatan hasil fitIsi() di A4 pasti juga cukup di sini.
+         */
+        function lembarA5() {
+          const salinan = sheet.cloneNode(true);
+          salinan.removeAttribute("id");
+          if (sheet.classList.contains("gaya-meriah")) {
+            salinan.querySelectorAll(".cf").forEach((el) => el.remove());
+            salinan.insertAdjacentHTML("afterbegin", konfeti(222));
+          }
+          const bungkus = document.createElement("div");
+          bungkus.className = "lembar";
+          bungkus.append(salinan);
+          return bungkus;
+        }
+
+        tombolA5.addEventListener("click", async () => {
+          tombolA5.disabled = true;
+          try {
+            a5.replaceChildren(lembarA5(), lembarA5());
+            // QR tidak di-cache, jadi salinannya bisa perlu diunduh lagi.
+            await Promise.all([...a5.querySelectorAll("img")].map((img) => img.decode()));
+            // Tanpa ukuran: kertas (F4/Legal) dipilih di jendela cetak.
+            kertas.textContent = "@page { size: portrait; margin: 0 }";
+            document.body.classList.add("cetak-a5");
+            print();
+          } catch {
+            alert("Gambar poster gagal dimuat. Periksa koneksi lalu coba lagi.");
+          } finally {
+            tombolA5.disabled = false;
+          }
+        });
+        // Selesai/batal: Ctrl+P dan tombol Cetak A4 kembali mencetak A4.
+        window.addEventListener("afterprint", () => {
+          document.body.classList.remove("cetak-a5");
+          kertas.textContent = kertasA4;
+          a5.replaceChildren();
+        });
+
         const pilihan = new URLSearchParams(location.search).get("gaya") || localStorage.posterGaya;
         render(KODE_GAYA.includes(pilihan) ? pilihan : "pita");
         // Lebar baris judul bergantung pada font; ukur ulang setelah font termuat.
         document.fonts.ready.then(() => { fitIsi(); fit(); });
         document.title = "Poster · " + event.name;
+        tombolA5.disabled = false;
+        document.getElementById("info-a5").classList.remove("hidden");
       } catch (err) {
         root.innerHTML = '<div class="card">' +
           emptyState({ icon: "qr-code", title: "Poster belum bisa dibuat", message: err.message }) + "</div>";

@@ -501,7 +501,7 @@
         '<a href="#/form?event=' + event.id + '" data-close class="btn btn-outline">' +
           '<i data-lucide="list-checks" class="h-4 w-4"></i> Atur form</a>' +
         '<a href="' + appUrl("/poster/" + event.id) + '" target="_blank" class="btn btn-primary">' +
-          '<i data-lucide="printer" class="h-4 w-4"></i> Cetak poster A4</a>',
+          '<i data-lucide="printer" class="h-4 w-4"></i> Cetak poster</a>',
       onMount(wrap) {
         wrap.querySelector("#pub-copy").addEventListener("click", async () => {
           if (await copyText(url)) return toast("Tautan disalin.");

@@ -17,7 +17,7 @@ proses build, jadi aplikasi tetap jalan meski jaringan terbatas.
 | **Dashboard** | Kartu statistik, grafik tren check-in per jam, cincin tingkat kehadiran, aktivitas terbaru |
 | **Event** | Buat/ubah/hapus event, status draft–aktif–selesai, jadwal & lokasi, progres kehadiran |
 | **Peserta** | Tabel dengan pencarian & filter, tambah/ubah/hapus, impor CSV massal, kode QR unik otomatis |
-| **Pendaftaran mandiri** | QR publik per event — pengunjung memindai dengan HP, isi form, langsung jadi peserta. Poster A4 siap cetak |
+| **Pendaftaran mandiri** | QR publik per event — pengunjung memindai dengan HP, isi form, langsung jadi peserta. Poster A4 & A5 siap cetak |
 | **Form pendaftaran custom** | Susun pertanyaan per event ala Google Form: teks singkat/panjang, pilihan ganda, kotak centang, dropdown, tanggal, dan tanda tangan di layar HP. Jawaban masuk ke laporan, cetak, dan CSV |
 | **Check-in** | Pindai QR lewat kamera, input kode manual, dukungan barcode scanner USB, batalkan salah scan |
 | **Mode Kiosk** | Layar penuh untuk meja registrasi: bingkai pindai, umpan balik besar, nada & getar, statistik langsung |
@@ -140,7 +140,7 @@ public/
   report.html           Pratinjau cetak laporan
   badge.html            Badge peserta siap cetak
   register.html         Pendaftaran mandiri (dibuka pengunjung dari HP)
-  poster.html           Poster QR pendaftaran, siap cetak A4 — 8 gaya: Pita, Bingkai, Gelap,
+  poster.html           Poster QR pendaftaran, siap cetak A4 & A5 — 8 gaya: Pita, Bingkai, Gelap,
                         Resmi, Resmi Gelap, Merah Putih, Meriah, Hitam Putih
   img/lambang.webp      Lambang Kota Banjarbaru di poster, PDF & laporan cetak — ganti berkas
                         ini (nama sama) untuk memakai lambang lain
@@ -184,7 +184,9 @@ langsung terdaftar sebagai peserta.
    | **Daftar saja** | Pengunjung terdaftar, tetapi kehadirannya masih perlu di-scan terpisah saat masuk — untuk pra-pendaftaran sebelum hari-H |
 
 3. Simpan. Kartu event kini punya tombol **QR** — klik untuk melihat tautan,
-   menyalinnya, atau mencetak **poster A4** yang siap ditempel di pintu masuk.
+   menyalinnya, atau mencetak **poster A4** yang siap ditempel di pintu masuk. Tombol **Cetak A5**
+   menghasilkan poster 15 × 20 cm, dua buah per lembar F4/Folio atau Legal (pilih kertasnya di
+   jendela cetak, skala 100%).
 
 ### Menyusun pertanyaan form
 
