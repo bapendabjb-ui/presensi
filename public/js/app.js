@@ -1249,7 +1249,7 @@
             '<input id="f-q" class="input pl-10" placeholder="Cari nama, kode, alamat…" />' +
           "</div>" +
           '<button id="p-pdf" class="btn btn-outline"><i data-lucide="file-text" class="h-4 w-4"></i>' +
-            '<span class="hidden sm:inline">Ekspor PDF</span></button>' +
+            '<span class="hidden sm:inline">Ekspor LPJ</span></button>' +
           '<button id="import" class="btn btn-outline"><i data-lucide="upload" class="h-4 w-4"></i>' +
             '<span class="hidden sm:inline">Impor CSV</span></button>' +
           '<button id="add" class="btn btn-primary"><i data-lucide="user-plus" class="h-4 w-4"></i> Tambah</button>' +
@@ -1324,7 +1324,7 @@
       );
       document.getElementById("p-pdf").addEventListener("click", async (e) => {
         const id = document.getElementById("f-event").value;
-        if (!id) return toast("Pilih satu event dulu untuk mengekspor PDF.", "warning");
+        if (!id) return toast("Pilih satu event dulu untuk mengekspor LPJ.", "warning");
         const status = document.getElementById("f-status").value;
         const q = document.getElementById("f-q").value.trim();
         await downloadPdf(e.currentTarget, id, async () => {
@@ -1980,11 +1980,11 @@
   /** Unduh PDF daftar hadir; tombolnya dikunci selama PDF dibuat. */
   async function downloadPdf(button, eventId, getOptions) {
     button.disabled = true;
-    toast("PDF sedang dibuat…", "info");
+    toast("LPJ sedang dibuat…", "info");
     try {
       const { gagal } = await PdfDaftarHadir.exportPdf(eventId, await getOptions());
       if (gagal) toast(fmtNumber(gagal) + " tanda tangan gagal dimuat dan dikosongkan di PDF.", "warning");
-      else toast("PDF daftar hadir diunduh.");
+      else toast("LPJ (PDF daftar hadir) diunduh.");
     } catch (err) {
       toast(err.message, "error");
     } finally {
@@ -2030,7 +2030,7 @@
             "</select>"
           ) +
           '<button id="r-pdf" class="btn btn-outline">' +
-            '<i data-lucide="file-text" class="h-4 w-4"></i> Ekspor PDF</button>' +
+            '<i data-lucide="file-text" class="h-4 w-4"></i> Ekspor LPJ</button>' +
           '<button id="r-export" class="btn btn-outline">' +
             '<i data-lucide="file-down" class="h-4 w-4"></i> Ekspor CSV</button>' +
           '<a id="r-print" href="#" target="_blank" class="btn btn-primary">' +

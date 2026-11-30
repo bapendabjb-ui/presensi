@@ -21,7 +21,7 @@ proses build, jadi aplikasi tetap jalan meski jaringan terbatas.
 | **Form pendaftaran custom** | Susun pertanyaan per event ala Google Form: teks singkat/panjang, pilihan ganda, kotak centang, dropdown, tanggal, dan tanda tangan di layar HP. Jawaban masuk ke laporan, cetak, dan CSV |
 | **Check-in** | Pindai QR lewat kamera, input kode manual, dukungan barcode scanner USB, batalkan salah scan |
 | **Mode Kiosk** | Layar penuh untuk meja registrasi: bingkai pindai, umpan balik besar, nada & getar, statistik langsung |
-| **Laporan** | Rekap per event, rincian per tipe tiket, ekspor CSV, ekspor PDF daftar hadir berkop, halaman cetak dengan kolom tanda tangan |
+| **Laporan** | Rekap per event, rincian per tipe tiket, ekspor CSV, ekspor LPJ (PDF daftar hadir berkop), halaman cetak dengan kolom tanda tangan |
 | **Badge** | Halaman badge peserta siap cetak ukuran A6 lanskap |
 
 Tambahan: tema terang/gelap, tata letak responsif sampai layar ponsel, dan kode
@@ -220,9 +220,9 @@ tampil di menu **Laporan** (di bawah nama tamu), di tombol **Lihat jawaban** pad
 dan menjadi satu kolom per pertanyaan di ekspor CSV. Tamu yang memindai ulang dengan email atau
 nomor telepon yang sama tidak tercatat ganda, dan jawaban pertamanya tidak tertimpa.
 
-### Ekspor PDF daftar hadir
+### Ekspor LPJ (PDF daftar hadir)
 
-Tombol **Ekspor PDF** di menu **Peserta** dan **Laporan** mengunduh daftar hadir A4 berkop BPPRD,
+Tombol **Ekspor LPJ** di menu **Peserta** dan **Laporan** mengunduh daftar hadir A4 berkop BPPRD,
 mengikuti filter status (dan pencarian, di menu Peserta). Kolom diisi dari form:
 
 | Kolom PDF | Sumber |
