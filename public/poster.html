@@ -114,7 +114,7 @@
       background: #fff;
       border-radius: 8mm;
     }
-    /* Ukuran QR tetap 14 cm di semua gaya & kondisi. */
+    /* Ukuran QR di A4 tetap 14 cm di semua gaya & kondisi. */
     .sheet .qr img { display: block; width: 140mm; height: 140mm }
     .sheet .qr i {
       position: absolute;
@@ -312,6 +312,11 @@
       transform-origin: 0 0;
       transform: translateY(150mm) rotate(-90deg) scale(0.675676);
     }
+    /* Di kertas: QR 8 cm, jarak QR ke tautan pendek 14 mm (dibagi skala di atas). */
+    #a5 .qr img { width: calc(80mm / 0.675676); height: calc(80mm / 0.675676) }
+    #a5 .qr-area { gap: calc(14mm / 0.675676) }
+    /* Tata letak dihitung tanpa terlihat, sebelum dicetak. */
+    #a5.ukur { display: block; position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none }
     /* Garis potong */
     #a5 .lembar::after {
       content: "";
@@ -345,9 +350,17 @@
       <button id="theme" class="btn btn-ghost btn-icon" aria-label="Ganti tema">
         <i data-lucide="sun-moon" class="h-4 w-4"></i>
       </button>
-      <button id="cetak-a5" class="btn btn-outline btn-sm" disabled title="15 x 20 cm, 2 poster per lembar F4 / Legal">
-        <i data-lucide="printer" class="h-4 w-4"></i> <span class="hidden sm:inline">Cetak</span> A5
-      </button>
+      <div class="relative">
+        <button id="cetak-a5" class="btn btn-outline btn-sm" disabled aria-haspopup="true" aria-expanded="false"
+                title="15 x 20 cm, 2 poster per lembar">
+          <i data-lucide="printer" class="h-4 w-4"></i> <span class="hidden sm:inline">Cetak</span> A5
+        </button>
+        <div id="pilih-kertas" class="card hidden p-2" style="position:absolute;right:0;top:calc(100% + 8px);width:230px">
+          <p class="text-[12px] text-muted px-3 py-2">Kertas yang dipasang di printer:</p>
+          <button type="button" data-kertas="f4" class="btn btn-ghost w-full" style="justify-content:flex-start">F4 / Folio (21,5 × 33 cm)</button>
+          <button type="button" data-kertas="legal" class="btn btn-ghost w-full" style="justify-content:flex-start">Legal (21,6 × 35,6 cm)</button>
+        </div>
+      </div>
       <button onclick="print()" class="btn btn-primary btn-sm">
         <i data-lucide="printer" class="h-4 w-4"></i> <span class="hidden sm:inline">Cetak</span> A4
       </button>
@@ -358,8 +371,8 @@
     <div id="root"></div>
     <div id="a5"></div>
     <p id="info-a5" class="no-print hidden text-[13px] text-muted text-center leading-relaxed mt-5">
-      <b>Cetak A5</b> berukuran 15 × 20 cm, dua poster per lembar. Di jendela cetak pilih kertas
-      <b>F4/Folio</b> atau <b>Legal</b> dengan skala <b>100%</b>, lalu potong di garis putus-putus.
+      <b>Cetak A5</b> berukuran 15 × 20 cm, dua poster per lembar <b>F4/Folio</b> atau <b>Legal</b>.
+      Cetak dengan skala <b>100%</b>, lalu potong di garis putus-putus.
     </p>
   </main>
   <!-- Sumber lambang: alamatnya diberi awalan sub-folder & ?v= oleh server, lalu dipakai skrip. -->
@@ -482,12 +495,12 @@
         }
 
         /**
-         * QR selalu 14 cm. Bila isi tidak muat satu lembar (nama acara / lokasi
+         * QR selalu 14 cm (A5: 8 cm). Bila isi tidak muat satu lembar (nama acara / lokasi
          * panjang), yang dirapatkan bagian lain: jarak, judul, lambang, dan teks
          * tanggal/lokasi — bertahap, tingkat 1 sampai 4 (lihat CSS data-rapat).
          */
-        function fitIsi() {
-          const content = sheet.querySelector(".content");
+        function fitIsi(lembar = sheet) {
+          const content = lembar.querySelector(".content");
           // Elemen paling bawah: tautan pendek bila ada, selain itu kartu QR.
           const kartu = content.querySelector(".tautan") || content.querySelector(".qr");
           // Batasnya tepi dalam (tanpa padding bawah): isi yang masuk ke area
@@ -497,9 +510,9 @@
           const meluber = () =>
             kartu.offsetTop + kartu.offsetHeight >
             content.clientHeight - parseFloat(getComputedStyle(content).paddingBottom) + 0.5;
-          delete sheet.dataset.rapat;
+          delete lembar.dataset.rapat;
           for (let tingkat = 1; tingkat <= 4 && meluber(); tingkat++) {
-            sheet.dataset.rapat = String(tingkat);
+            lembar.dataset.rapat = String(tingkat);
           }
         }
 
@@ -518,11 +531,13 @@
         const kertas = document.getElementById("kertas");
         const kertasA4 = kertas.textContent;
         const tombolA5 = document.getElementById("cetak-a5");
+        const pilihKertas = document.getElementById("pilih-kertas");
+        /* Ukuran dikunci di @page. Bila diserahkan ke jendela cetak, bawaannya A4
+           (tinggi 297mm) dan poster kedua (butuh 300mm) pindah ke halaman 2.
+           F4 memakai ukuran Folio 8,5 x 13 inci yang dikenal driver printer. */
+        const KERTAS_A5 = { f4: "8.5in 13in", legal: "8.5in 14in" };
 
-        /**
-         * Salinan lembar A4 yang sedang tampil. Lembarnya sedikit lebih lebar,
-         * jadi kerapatan hasil fitIsi() di A4 pasti juga cukup di sini.
-         */
+        /** Salinan lembar A4 yang sedang tampil. */
         function lembarA5() {
           const salinan = sheet.cloneNode(true);
           salinan.removeAttribute("id");
@@ -536,14 +551,30 @@
           return bungkus;
         }
 
-        tombolA5.addEventListener("click", async () => {
+        function bukaPilihan(buka) {
+          pilihKertas.classList.toggle("hidden", !buka);
+          tombolA5.setAttribute("aria-expanded", String(buka));
+        }
+        tombolA5.addEventListener("click", () => bukaPilihan(pilihKertas.classList.contains("hidden")));
+        document.addEventListener("click", (e) => {
+          if (!tombolA5.parentElement.contains(e.target)) bukaPilihan(false);
+        });
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") bukaPilihan(false); });
+
+        pilihKertas.addEventListener("click", async (e) => {
+          const ukuran = KERTAS_A5[e.target.closest("[data-kertas]")?.dataset.kertas];
+          if (!ukuran) return;
+          bukaPilihan(false);
           tombolA5.disabled = true;
           try {
             a5.replaceChildren(lembarA5(), lembarA5());
             // QR tidak di-cache, jadi salinannya bisa perlu diunduh lagi.
             await Promise.all([...a5.querySelectorAll("img")].map((img) => img.decode()));
-            // Tanpa ukuran: kertas (F4/Legal) dipilih di jendela cetak.
-            kertas.textContent = "@page { size: portrait; margin: 0 }";
+            // QR-nya lebih kecil dari A4, jadi kerapatan judul dihitung ulang.
+            a5.classList.add("ukur");
+            a5.querySelectorAll(".sheet").forEach((lembar) => fitIsi(lembar));
+            a5.classList.remove("ukur");
+            kertas.textContent = "@page { size: " + ukuran + "; margin: 0 }";
             document.body.classList.add("cetak-a5");
             print();
           } catch {

@@ -185,8 +185,8 @@ langsung terdaftar sebagai peserta.
 
 3. Simpan. Kartu event kini punya tombol **QR** — klik untuk melihat tautan,
    menyalinnya, atau mencetak **poster A4** yang siap ditempel di pintu masuk. Tombol **Cetak A5**
-   menghasilkan poster 15 × 20 cm, dua buah per lembar F4/Folio atau Legal (pilih kertasnya di
-   jendela cetak, skala 100%).
+   menghasilkan poster 15 × 20 cm, dua buah per lembar F4/Folio atau Legal (pilih kertasnya saat
+   tombol diklik, cetak dengan skala 100%).
 
 ### Menyusun pertanyaan form
 
