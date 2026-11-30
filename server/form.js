@@ -5,8 +5,9 @@
      {
        title: "Buku Tamu",               // judul kecil di atas nama acara
        intro: "Teks pembuka di atas form",
-       email: { required: false },
-       phone: { required: true },
+       name:  { show: true },
+       email: { show: true, required: false },
+       phone: { show: true, required: true },
        org:   { show: true, required: false, label: "Alamat" },
        fields: [
          { id: "f_k3x9q2", type: "radio", label: "Keperluan",
@@ -15,11 +16,12 @@
        ]
      }
 
-   Nama, Email, Nomor Telepon, dan Alamat (kolom `org`) selalu ada di
-   form dan tidak termasuk `fields` — keempatnya kolom tetap di tabel
-   participants. Email/telepon yang diisi dipakai mencegah pendaftaran
-   ganda; bila panitia membuat keduanya tidak wajib dan tamu tidak
-   mengisinya, tamu yang memindai dua kali akan tercatat dua kali.
+   Nama, Email, Nomor Telepon, dan Alamat (kolom `org`) adalah
+   pertanyaan bawaan: kolom tetap di tabel participants, tidak termasuk
+   `fields`, dan masing-masing bisa dihapus dari form (`show: false`).
+   Email/telepon yang diisi dipakai mencegah pendaftaran ganda; bila
+   keduanya dihapus atau dikosongkan, tamu yang memindai dua kali akan
+   tercatat dua kali. Bila Nama dihapus, lihat guestName().
 
    Jawaban disimpan sebagai JSON di participants.answers, berkunci id
    pertanyaan. Tanda tangan tidak ikut di JSON (terlalu besar untuk
@@ -53,8 +55,9 @@ export function defaultConfig() {
   return {
     title: DEFAULT_TITLE,
     intro: "",
-    email: { required: DEFAULT_REQUIRED.email },
-    phone: { required: DEFAULT_REQUIRED.phone },
+    name: { show: true },
+    email: { show: true, required: DEFAULT_REQUIRED.email },
+    phone: { show: true, required: DEFAULT_REQUIRED.phone },
     org: { ...DEFAULT_ORG },
     fields: [],
   };
@@ -103,12 +106,16 @@ export function sanitizeConfig(input) {
     label: !orgLabel || orgLabel === OLD_ORG_LABEL ? DEFAULT_ORG.label : orgLabel,
   };
 
-  // Wajib/tidaknya Email & Nomor Telepon diatur masing-masing. Susunan lama
-  // (sebelum pengaturan ini ada) memakai bawaan.
-  const wajib = (key) =>
-    input[key] && typeof input[key] === "object" ? input[key].required === true : DEFAULT_REQUIRED[key];
-  const email = { required: wajib("email") };
-  const phone = { required: wajib("phone") };
+  // Tampil & wajibnya pertanyaan bawaan diatur masing-masing. Susunan lama
+  // (sebelum pengaturan ini ada) memakai bawaan: tampil.
+  const bawaan = (key) => {
+    const v = input[key] && typeof input[key] === "object" ? input[key] : { required: DEFAULT_REQUIRED[key] };
+    const show = v.show !== false;
+    return { show, required: show && v.required === true };
+  };
+  const name = { show: bawaan("name").show };
+  const email = bawaan("email");
+  const phone = bawaan("phone");
 
   const list = Array.isArray(input.fields) ? input.fields : [];
   if (list.length > LIMIT.fields) throw new FormError(`Maksimal ${LIMIT.fields} pertanyaan.`);
@@ -148,7 +155,27 @@ export function sanitizeConfig(input) {
     return field;
   });
 
-  return { title, intro, email, phone, org, fields };
+  if (!fields.length && ![name, email, phone, org].some((q) => q.show)) {
+    throw new FormError("Form minimal berisi satu pertanyaan.");
+  }
+
+  return { title, intro, name, email, phone, org, fields };
+}
+
+/** Judul "Nama …" yang bukan nama orang. */
+const BUKAN_NAMA_ORANG =
+  /instansi|lembaga|organisasi|perusahaan|usaha|toko|kantor|dinas|unit|sekolah|kampus|universitas|acara|kegiatan/i;
+
+/**
+ * Nama peserta bila pertanyaan "Nama lengkap" dihapus dari form — kolom
+ * participants.name wajib terisi. Diambil dari pertanyaan teks singkat buatan
+ * panitia yang judulnya diawali "Nama"; bila tidak ada, "Tamu <kode>".
+ */
+export function guestName(config, answers, code) {
+  const f = config.fields.find(
+    (q) => q.type === "text" && /^nama\b/i.test(q.label) && !BUKAN_NAMA_ORANG.test(q.label) && answers[q.id]
+  );
+  return f ? answers[f.id].slice(0, 180) : `Tamu ${code}`;
 }
 
 /** Baca participants.answers. Isi rusak dianggap kosong. */

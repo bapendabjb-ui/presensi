@@ -7,7 +7,7 @@ import { Router } from "express";
 import QRCode from "qrcode";
 import { one, pool } from "../db.js";
 import { makeCode } from "../util.js";
-import { parseConfig, parseAnswers, validateAnswers, FormError } from "../form.js";
+import { parseConfig, parseAnswers, validateAnswers, guestName, FormError } from "../form.js";
 
 const router = Router();
 
@@ -128,14 +128,16 @@ router.post("/register/:token", rateLimit, async (req, res) => {
   if (req.body?.website) return res.status(400).json({ error: "Pendaftaran ditolak." });
 
   const config = parseConfig(event.form_config);
-  const name = String(req.body?.name ?? "").trim();
-  const email = String(req.body?.email ?? "").trim();
-  const phone = String(req.body?.phone ?? "").trim();
-  const org = config.org.show ? String(req.body?.org ?? "").trim() : "";
+  // Pertanyaan bawaan yang dihapus panitia dari form diabaikan walau dikirim.
+  const isian = (key) => (config[key].show ? String(req.body?.[key] ?? "").trim() : "");
+  const name = isian("name");
+  const email = isian("email");
+  const phone = isian("phone");
+  const org = isian("org");
 
   const tolak = (message, field) => res.status(400).json({ error: message, field });
 
-  if (name.length < 3) return tolak("Nama minimal 3 huruf.", "name");
+  if (config.name.show && name.length < 3) return tolak("Nama minimal 3 huruf.", "name");
   if (name.length > 180) return tolak("Nama terlalu panjang.", "name");
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return tolak("Format email tidak valid.", "email");
   if (email.length > 190) return tolak("Email terlalu panjang.", "email");
@@ -180,10 +182,12 @@ router.post("/register/:token", rateLimit, async (req, res) => {
     const sudahTerdaftar = Boolean(participant);
 
     if (!participant) {
+      const code = await uniqueCode();
+      const nama = config.name.show ? name : guestName(config, jawaban.answers, code);
       const { insertId } = await q(
         `INSERT INTO participants (event_id, code, name, email, phone, org, ticket_type, source, answers)
          VALUES (?, ?, ?, ?, ?, ?, 'Reguler', 'mandiri', ?)`,
-        [event.id, await uniqueCode(), name, email || null, phone || null, org || null,
+        [event.id, code, nama, email || null, phone || null, org || null,
          adaJawaban ? JSON.stringify(jawaban.answers) : null]
       );
       [participant] = await q("SELECT * FROM participants WHERE id = ?", [insertId]);

@@ -673,6 +673,13 @@
   const JUDUL_FORM = ["Pendaftaran Peserta", "Daftar Hadir", "Buku Tamu", "Registrasi Tamu"];
   const MAX_FIELDS = 30;
   const MAX_OPTIONS = 50;
+  /** Pertanyaan bawaan: kolom tetap peserta yang bisa dihapus dari / dikembalikan ke form. */
+  const FIXED_FIELDS = [
+    { key: "name", label: "Nama lengkap" },
+    { key: "email", label: "Email" },
+    { key: "phone", label: "Nomor Telepon" },
+    { key: "org", label: "Alamat" },
+  ];
   const LEAVE_WARNING = "Perubahan pada form pendaftaran belum disimpan. Tinggalkan halaman ini?";
 
   function newFieldId(fields) {
@@ -800,43 +807,60 @@
     }
 
     /* ---------------------------- Gambar ulang ---------------------------- */
-    /** Satu pertanyaan bawaan. `key` diisi bila wajib/tidaknya bisa diatur (email, phone). */
-    function fixedRow(label, key) {
+    /** Judul pertanyaan bawaan; judul Alamat bisa diganti panitia. */
+    const fixedLabel = (q) => (q.key === "org" && state.org.label.trim()) || q.label;
+
+    function fixedRow(q) {
+      const { key } = q;
       return (
-        '<div class="py-3 flex items-center gap-3">' +
-          '<p class="flex-1 text-sm font-semibold text-strong">' + label + "</p>" +
-          '<span class="text-[12px] text-muted hidden sm:inline">Teks singkat</span>' +
-          (key
-            ? '<label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer select-none">Wajib' +
+        '<div class="py-3 flex flex-wrap items-center gap-x-4 gap-y-2">' +
+          (key === "org"
+            ? '<input data-k="org.label" class="input h-9 flex-1 min-w-[180px]" maxlength="200" ' +
+                'placeholder="Alamat" aria-label="Judul pertanyaan alamat" value="' + esc(state.org.label) + '" />'
+            : '<p class="flex-1 text-sm font-semibold text-strong">' + q.label + "</p>" +
+              '<span class="text-[12px] text-muted hidden sm:inline">Teks singkat</span>') +
+          (key === "name"
+            ? '<span class="badge badge-off">Wajib</span>'
+            : '<label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer select-none">Wajib' +
               '<input type="checkbox" class="switch" data-k="' + key + '.required"' +
-              (state[key].required ? " checked" : "") + " /></label>"
-            : '<span class="badge badge-off">Wajib</span>') +
+              (state[key].required ? " checked" : "") + " /></label>") +
+          '<button type="button" data-fixed-del="' + key + '" class="btn btn-ghost btn-icon hover:text-rose-600" ' +
+            'title="Hapus" aria-label="Hapus pertanyaan ' + esc(fixedLabel(q)) + '">' +
+            '<i data-lucide="trash-2" class="h-4 w-4"></i></button>' +
         "</div>"
       );
     }
 
     function paintFixed() {
-      const org = state.org;
+      const shown = FIXED_FIELDS.filter((q) => state[q.key].show);
+      fixedEl.classList.toggle("hidden", !shown.length);
       fixedEl.innerHTML =
-        '<div class="flex items-center justify-between gap-3">' +
-          '<h3 class="font-bold">Pertanyaan bawaan</h3>' +
-          '<span class="text-[12px] text-muted flex items-center gap-1.5">' +
-            '<i data-lucide="lock" class="h-3.5 w-3.5"></i>Selalu ada di form</span>' +
+        '<h3 class="font-bold">Pertanyaan bawaan</h3>' +
+        '<div class="divide-y line mt-1">' + shown.map(fixedRow).join("") + "</div>";
+    }
+
+    /** Tombol pengembali pertanyaan bawaan yang dihapus, beserta akibatnya. */
+    function removedFixed() {
+      const removed = FIXED_FIELDS.filter((q) => !state[q.key].show);
+      if (!removed.length) return "";
+      const notes = [];
+      if (!state.name.show) {
+        notes.push("Tanpa <b>Nama lengkap</b>, nama peserta diambil dari pertanyaan Teks singkat yang judulnya " +
+          "diawali “Nama”. Bila tidak ada, peserta tercatat sebagai “Tamu” beserta kodenya.");
+      }
+      if (!state.email.show && !state.phone.show) {
+        notes.push("Tanpa <b>Email</b> dan <b>Nomor Telepon</b>, tamu yang mendaftar dua kali tercatat dua kali.");
+      }
+      return (
+        '<p class="text-sm font-bold text-strong mt-5 mb-3">Kembalikan pertanyaan bawaan</p>' +
+        '<div class="flex flex-wrap gap-2">' +
+          removed.map((q) =>
+            '<button type="button" data-fixed-add="' + q.key + '" class="btn btn-outline btn-sm">' +
+              '<i data-lucide="plus" class="h-4 w-4 text-brand-500"></i>' + esc(fixedLabel(q)) + "</button>"
+          ).join("") +
         "</div>" +
-        '<div class="divide-y line mt-1">' +
-          fixedRow("Nama lengkap") +
-          fixedRow("Email", "email") +
-          fixedRow("Nomor Telepon", "phone") +
-          '<div class="py-3 flex flex-wrap items-center gap-x-4 gap-y-2">' +
-            '<input data-k="org.label" class="input h-9 flex-1 min-w-[180px]" maxlength="200" ' +
-              'placeholder="Alamat" aria-label="Judul pertanyaan alamat" value="' + esc(org.label) + '" />' +
-            '<label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer select-none">Tampilkan' +
-              '<input type="checkbox" class="switch" data-k="org.show"' + (org.show ? " checked" : "") + " /></label>" +
-            '<label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer select-none">Wajib' +
-              '<input type="checkbox" class="switch" data-k="org.required"' +
-              (org.required ? " checked" : "") + (org.show ? "" : " disabled") + " /></label>" +
-          "</div>" +
-        "</div>";
+        notes.map((n) => '<p class="text-[12px] text-muted mt-3 leading-relaxed">' + n + "</p>").join("")
+      );
     }
 
     function iconBtn(act, icon, title, disabled, extra = "") {
@@ -939,15 +963,17 @@
               '<button type="button" data-add="' + t.type + '" class="btn btn-outline justify-start h-11">' +
                 '<i data-lucide="' + t.icon + '" class="h-4 w-4 text-brand-500"></i>' + t.label + "</button>"
             ).join("") +
-            "</div>");
+            "</div>") +
+        removedFixed();
     }
 
     /* Tanpa ikon Lucide supaya aman dipanggil di setiap ketikan. */
     function paintStatus() {
       const n = state.fields.length;
-      metaEl.textContent = n
-        ? n + " pertanyaan tambahan, selain nama & kontak"
-        : "Baru berisi pertanyaan bawaan (nama & kontak)";
+      const bawaan = FIXED_FIELDS.filter((q) => state[q.key].show).length;
+      metaEl.textContent =
+        [bawaan && bawaan + " pertanyaan bawaan", n && n + " pertanyaan tambahan"].filter(Boolean).join(" · ") ||
+        "Belum ada pertanyaan — tambahkan minimal satu";
 
       const isDirty = dirty();
       statusEl.innerHTML = isDirty
@@ -1057,14 +1083,7 @@
         icons();
       } else if (f && k === "required") {
         f.required = t.checked;
-      } else if (k === "org.show") {
-        state.org.show = t.checked;
-        if (!t.checked) state.org.required = false;
-        paintFixed();
-        icons();
-      } else if (k === "org.required") {
-        state.org.required = t.checked;
-      } else if (k === "email.required" || k === "phone.required") {
+      } else if (k === "email.required" || k === "phone.required" || k === "org.required") {
         state[k.split(".")[0]].required = t.checked;
       }
       paintStatus();
@@ -1084,6 +1103,17 @@
         const card = cardOf(f.id);
         card.scrollIntoView({ behavior: "smooth", block: "center" });
         card.querySelector('[data-k="label"]').focus({ preventScroll: true });
+        return;
+      }
+
+      const fixed = e.target.closest("[data-fixed-del],[data-fixed-add]");
+      if (fixed) {
+        const key = fixed.dataset.fixedDel || fixed.dataset.fixedAdd;
+        state[key].show = Boolean(fixed.dataset.fixedAdd);
+        paintFixed();
+        paintAdd();
+        paintStatus();
+        icons();
         return;
       }
 

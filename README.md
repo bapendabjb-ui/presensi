@@ -188,18 +188,22 @@ langsung terdaftar sebagai peserta.
 ### Menyusun pertanyaan form
 
 Klik ikon **daftar centang** pada kartu event (atau **Atur form** di jendela QR) untuk membuka
-penyusun form. Nama, Email, Nomor Telepon, dan Alamat selalu ada di bagian atas form:
+penyusun form. Nama, Email, Nomor Telepon, dan Alamat tersedia sebagai pertanyaan bawaan. Tiap
+pertanyaan bawaan bisa dihapus dengan ikon tempat sampah — sampai tidak tersisa satu pun — dan
+dikembalikan lewat tombol di bawah **Tambah pertanyaan**:
 
 | Pertanyaan bawaan | Bisa diatur |
 |---|---|
-| Nama lengkap | Selalu wajib |
+| Nama lengkap | Selalu wajib selama ditampilkan |
 | Email | Saklar **Wajib** (bawaan: tidak wajib) |
 | Nomor Telepon | Saklar **Wajib** (bawaan: wajib) |
-| Alamat | Judul bisa diganti (mis. “Asal sekolah”), saklar **Tampilkan** dan **Wajib** |
+| Alamat | Judul bisa diganti (mis. “Asal sekolah”), saklar **Wajib** |
 
 Email/nomor telepon yang diisi tamu dipakai mengenali tamu yang memindai QR dua kali. Bila
-keduanya dibuat tidak wajib dan tamu mengosongkannya, pindai ulang akan tercatat sebagai tamu
-baru. Di bawah pertanyaan bawaan, tambahkan hingga 30 pertanyaan:
+keduanya dihapus atau dikosongkan tamu, pindai ulang akan tercatat sebagai tamu baru. Bila Nama
+lengkap dihapus, nama peserta diambil dari pertanyaan Teks singkat yang judulnya diawali “Nama”
+(mis. “Nama tamu”); bila tidak ada, peserta tercatat sebagai “Tamu” beserta kodenya. Form minimal
+berisi satu pertanyaan. Tambahkan hingga 30 pertanyaan sendiri:
 
 | Jenis | Keterangan |
 |---|---|

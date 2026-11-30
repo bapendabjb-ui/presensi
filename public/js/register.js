@@ -13,8 +13,9 @@
   const DEFAULT_FORM = {
     title: "Pendaftaran Peserta",
     intro: "",
-    email: { required: false },
-    phone: { required: true },
+    name: { show: true },
+    email: { show: true, required: false },
+    phone: { show: true, required: true },
     org: { show: true, required: false, label: "Alamat" },
     fields: [],
   };
@@ -243,12 +244,18 @@
           ? '<p class="text-[14px] leading-relaxed whitespace-pre-line pb-5 mb-5 border-b line">' + esc(form.intro) + "</p>"
           : "") +
         '<form id="form" class="space-y-5" novalidate>' +
-          block("name", "Nama lengkap", true,
-            textInput("name", 'required maxlength="180" autocomplete="name" placeholder="Nama sesuai identitas"')) +
-          block("email", "Email", form.email.required,
-            textInput("email", 'type="email" maxlength="190" autocomplete="email" inputmode="email" placeholder="Contoh: nama@email.com"')) +
-          block("phone", "Nomor Telepon", form.phone.required,
-            textInput("phone", 'maxlength="40" autocomplete="tel" inputmode="tel" placeholder="Contoh: 08xxxxxxxxxx"')) +
+          (form.name.show
+            ? block("name", "Nama lengkap", true,
+                textInput("name", 'required maxlength="180" autocomplete="name" placeholder="Nama sesuai identitas"'))
+            : "") +
+          (form.email.show
+            ? block("email", "Email", form.email.required,
+                textInput("email", 'type="email" maxlength="190" autocomplete="email" inputmode="email" placeholder="Contoh: nama@email.com"'))
+            : "") +
+          (form.phone.show
+            ? block("phone", "Nomor Telepon", form.phone.required,
+                textInput("phone", 'maxlength="40" autocomplete="tel" inputmode="tel" placeholder="Contoh: 08xxxxxxxxxx"'))
+            : "") +
           (form.org.show
             ? block("org", form.org.label, form.org.required,
                 textInput("org", 'maxlength="190" autocomplete="street-address"' +
@@ -356,10 +363,10 @@
       const errors = [];
       const name = p.name.trim();
       const email = p.email.trim();
-      if (name.length < 3) errors.push(["name", "Nama minimal 3 huruf."]);
+      if (form.name.show && name.length < 3) errors.push(["name", "Nama minimal 3 huruf."]);
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.push(["email", "Format email tidak valid."]);
-      if (form.email.required && !email) errors.push(["email", "Email wajib diisi."]);
-      if (form.phone.required && !p.phone.trim()) errors.push(["phone", "Nomor telepon wajib diisi."]);
+      if (form.email.show && form.email.required && !email) errors.push(["email", "Email wajib diisi."]);
+      if (form.phone.show && form.phone.required && !p.phone.trim()) errors.push(["phone", "Nomor telepon wajib diisi."]);
       if (form.org.show && form.org.required && !p.org.trim()) errors.push(["org", "Bagian ini wajib diisi."]);
 
       for (const f of form.fields) {
@@ -405,7 +412,7 @@
       }
     });
 
-    document.getElementById("r-name").focus();
+    document.getElementById("r-name")?.focus();
   }
 
   /* ---------------------------- Layar berhasil ---------------------------- */
