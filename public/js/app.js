@@ -963,6 +963,8 @@
               '<button type="button" data-add="' + t.type + '" class="btn btn-outline justify-start h-11">' +
                 '<i data-lucide="' + t.icon + '" class="h-4 w-4 text-brand-500"></i>' + t.label + "</button>"
             ).join("") +
+            '<button type="button" data-add="kelamin" class="btn btn-outline justify-start h-11">' +
+              '<i data-lucide="users" class="h-4 w-4 text-brand-500"></i>Jenis kelamin</button>' +
             "</div>") +
         removedFixed();
     }
@@ -1094,7 +1096,11 @@
       if (add) {
         if (state.fields.length >= MAX_FIELDS) return;
         const f = { id: newFieldId(state.fields), type: add.dataset.add, label: "", help: "", required: false };
-        if (HAS_OPTIONS.has(f.type)) f.options = ["Opsi 1"];
+        // Pertanyaan siap pakai — jawabannya mengisi kolom Jenis Kelamin di PDF (pdf.js).
+        if (f.type === "kelamin") {
+          Object.assign(f, { type: "radio", label: "Jenis kelamin", options: ["Laki-laki", "Perempuan"] });
+        }
+        if (HAS_OPTIONS.has(f.type) && !f.options) f.options = ["Opsi 1"];
         state.fields.push(f);
         paintFields();
         paintAdd();
@@ -1242,6 +1248,8 @@
             '<i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none"></i>' +
             '<input id="f-q" class="input pl-10" placeholder="Cari nama, kode, alamat…" />' +
           "</div>" +
+          '<button id="p-pdf" class="btn btn-outline"><i data-lucide="file-text" class="h-4 w-4"></i>' +
+            '<span class="hidden sm:inline">Ekspor PDF</span></button>' +
           '<button id="import" class="btn btn-outline"><i data-lucide="upload" class="h-4 w-4"></i>' +
             '<span class="hidden sm:inline">Impor CSV</span></button>' +
           '<button id="add" class="btn btn-primary"><i data-lucide="user-plus" class="h-4 w-4"></i> Tambah</button>' +
@@ -1314,6 +1322,19 @@
       document.getElementById("add").addEventListener("click", () =>
         openParticipantForm(null, document.getElementById("f-event").value, load)
       );
+      document.getElementById("p-pdf").addEventListener("click", async (e) => {
+        const id = document.getElementById("f-event").value;
+        if (!id) return toast("Pilih satu event dulu untuk mengekspor PDF.", "warning");
+        const status = document.getElementById("f-status").value;
+        const q = document.getElementById("f-q").value.trim();
+        await downloadPdf(e.currentTarget, id, async () => {
+          if (!q) return { status };
+          // Ikuti hasil pencarian. Diambil ulang: tabel di layar bisa belum selesai memuat.
+          const params = new URLSearchParams({ event_id: id, status, q, limit: 100000 });
+          const { data } = await api.get("/api/participants?" + params);
+          return { status, ids: new Set(data.map((p) => String(p.id))) };
+        });
+      });
       document.getElementById("import").addEventListener("click", () =>
         openImport(document.getElementById("f-event").value, load)
       );
@@ -1956,6 +1977,21 @@
   /* ================================================================
      Halaman: Laporan
      ================================================================ */
+  /** Unduh PDF daftar hadir; tombolnya dikunci selama PDF dibuat. */
+  async function downloadPdf(button, eventId, getOptions) {
+    button.disabled = true;
+    toast("PDF sedang dibuat…", "info");
+    try {
+      const { gagal } = await PdfDaftarHadir.exportPdf(eventId, await getOptions());
+      if (gagal) toast(fmtNumber(gagal) + " tanda tangan gagal dimuat dan dikosongkan di PDF.", "warning");
+      else toast("PDF daftar hadir diunduh.");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function renderReports(query) {
     setHeader("Laporan", "Rekap kehadiran dan ekspor data");
     loading();
@@ -1993,6 +2029,8 @@
               '<option value="belum">Hanya yang belum</option>' +
             "</select>"
           ) +
+          '<button id="r-pdf" class="btn btn-outline">' +
+            '<i data-lucide="file-text" class="h-4 w-4"></i> Ekspor PDF</button>' +
           '<button id="r-export" class="btn btn-outline">' +
             '<i data-lucide="file-down" class="h-4 w-4"></i> Ekspor CSV</button>' +
           '<a id="r-print" href="#" target="_blank" class="btn btn-primary">' +
@@ -2030,6 +2068,11 @@
 
       document.getElementById("r-event").addEventListener("change", load);
       document.getElementById("r-status").addEventListener("change", load);
+      document.getElementById("r-pdf").addEventListener("click", (e) => {
+        const id = document.getElementById("r-event").value;
+        const status = document.getElementById("r-status").value;
+        downloadPdf(e.currentTarget, id, () => ({ status }));
+      });
       document.getElementById("r-export").addEventListener("click", () => {
         const id = document.getElementById("r-event").value;
         const status = document.getElementById("r-status").value;

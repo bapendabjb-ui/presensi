@@ -21,7 +21,7 @@ proses build, jadi aplikasi tetap jalan meski jaringan terbatas.
 | **Form pendaftaran custom** | Susun pertanyaan per event ala Google Form: teks singkat/panjang, pilihan ganda, kotak centang, dropdown, tanggal, dan tanda tangan di layar HP. Jawaban masuk ke laporan, cetak, dan CSV |
 | **Check-in** | Pindai QR lewat kamera, input kode manual, dukungan barcode scanner USB, batalkan salah scan |
 | **Mode Kiosk** | Layar penuh untuk meja registrasi: bingkai pindai, umpan balik besar, nada & getar, statistik langsung |
-| **Laporan** | Rekap per event, rincian per tipe tiket, ekspor CSV, halaman cetak dengan kolom tanda tangan |
+| **Laporan** | Rekap per event, rincian per tipe tiket, ekspor CSV, ekspor PDF daftar hadir berkop, halaman cetak dengan kolom tanda tangan |
 | **Badge** | Halaman badge peserta siap cetak ukuran A6 lanskap |
 
 Tambahan: tema terang/gelap, tata letak responsif sampai layar ponsel, dan kode
@@ -142,13 +142,14 @@ public/
   register.html         Pendaftaran mandiri (dibuka pengunjung dari HP)
   poster.html           Poster QR pendaftaran, siap cetak A4 — 8 gaya: Pita, Bingkai, Gelap,
                         Resmi, Resmi Gelap, Merah Putih, Meriah, Hitam Putih
-  img/lambang.webp      Lambang Kota Banjarbaru di poster & laporan cetak — ganti berkas
+  img/lambang.webp      Lambang Kota Banjarbaru di poster, PDF & laporan cetak — ganti berkas
                         ini (nama sama) untuk memakai lambang lain
   js/
     ui.js               API client, format, toast, modal, grafik SVG
     app.js              Router + seluruh tampilan panel
     kiosk.js            Logika layar kiosk
     register.js         Logika halaman pendaftaran mandiri
+    pdf.js              Ekspor PDF daftar hadir (kop, kolom, ukuran)
     scanner.js          Pemindai QR (BarcodeDetector / jsQR)
     theme.js            Pengalih tema
 scripts/
@@ -211,12 +212,28 @@ berisi satu pertanyaan. Tambahkan hingga 30 pertanyaan sendiri:
 | Pilihan ganda / Dropdown | Pilih satu dari daftar |
 | Kotak centang | Boleh pilih lebih dari satu |
 | Tanggal | Pemilih tanggal bawaan HP |
-| Tanda tangan | Tamu menggambar dengan jari; gambarnya otomatis mengisi kolom tanda tangan di laporan cetak |
+| Tanda tangan | Tamu menggambar dengan jari; gambarnya otomatis mengisi kolom tanda tangan di laporan cetak & PDF |
+| Jenis kelamin | Pilihan ganda siap pakai (Laki-laki / Perempuan) |
 
 Tiap pertanyaan bisa dijadikan wajib, diberi keterangan, diurutkan, dan diduplikat. Jawaban
 tampil di menu **Laporan** (di bawah nama tamu), di tombol **Lihat jawaban** pada tabel peserta,
 dan menjadi satu kolom per pertanyaan di ekspor CSV. Tamu yang memindai ulang dengan email atau
 nomor telepon yang sama tidak tercatat ganda, dan jawaban pertamanya tidak tertimpa.
+
+### Ekspor PDF daftar hadir
+
+Tombol **Ekspor PDF** di menu **Peserta** dan **Laporan** mengunduh daftar hadir A4 berkop BPPRD,
+mengikuti filter status (dan pencarian, di menu Peserta). Kolom diisi dari form:
+
+| Kolom PDF | Sumber |
+|---|---|
+| Nama | Nama peserta |
+| Instansi/Jabatan | Pertanyaan yang judulnya memuat mis. “instansi”, “jabatan”, “unit kerja”, atau “asal” — digabung dengan “ / ”. Bila tidak ada, kolom Alamat |
+| Jenis Kelamin | Pertanyaan yang judulnya memuat “kelamin” atau “gender” |
+| Tanda Tangan | Pertanyaan jenis Tanda tangan |
+
+Kolom tanpa jawaban dikosongkan untuk diisi manual; event tanpa peserta menghasilkan formulir
+kosong 15 baris. Teks kop dan ukuran tabel ada di `public/js/pdf.js`.
 
 ### Tautan pendek (bit.ly / s.id)
 
