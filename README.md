@@ -241,8 +241,9 @@ kosong 15 baris. Teks kop dan ukuran tabel ada di `public/js/pdf.js`.
 ### Tautan pendek (bit.ly / s.id)
 
 Di jendela **QR** event, salin tautan pendaftaran, buat tautan pendeknya di bit.ly atau
-s.id, lalu tempel ke kolom **Tautan pendek**. Saat disimpan, server memeriksa bahwa tautan
-itu memang mengarah ke pendaftaran event ini (salah tempel ditolak). Sejak itu QR di jendela
+s.id, lalu tempel ke kolom **Tautan pendek / tautan lain**. Tautan apa pun (termasuk domain
+sendiri) langsung disimpan; server tetap memeriksa tujuannya dan memberi peringatan bila
+tidak mengarah ke pendaftaran event ini, tetapi tidak menolaknya. Sejak itu QR di jendela
 dan di poster berisi tautan pendek, dan tautan itu tampil di bawah QR poster. Tanpa tautan
 pendek, poster hanya berisi QR (tanpa tautan). Tautan panjang tetap berlaku.
 

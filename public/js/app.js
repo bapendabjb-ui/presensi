@@ -478,8 +478,8 @@
               '<i data-lucide="copy" class="h-4 w-4"></i></button>' +
           "</div>" +
 
-          // Tautan pendek (bit.ly / s.id) yang mengarah ke tautan di atas -> dipakai QR.
-          '<p class="mt-5 text-[11px] font-bold uppercase tracking-wider text-muted">Tautan pendek (bit.ly / s.id)</p>' +
+          // Tautan pendek (bit.ly / s.id) atau tautan lain -> dipakai QR.
+          '<p class="mt-5 text-[11px] font-bold uppercase tracking-wider text-muted">Tautan pendek / tautan lain</p>' +
           '<div class="mt-2 flex gap-2 w-full">' +
             '<input id="pub-short" class="input text-[12px]" maxlength="255" aria-label="Tautan pendek" ' +
               'placeholder="Contoh: https://bit.ly/UndianPajak" value="' + esc(event.short_url || "") + '" />' +
@@ -534,7 +534,7 @@
         async function simpanShort() {
           pesan("");
           shortSave.disabled = true;
-          shortSave.textContent = "Memeriksa…";
+          shortSave.textContent = "Menyimpan…";
           try {
             const res = await api.put("/api/events/" + event.id + "/short-url", { short_url: shortInput.value });
             event.short_url = res.short_url; // kartu event ikut tahu tanpa memuat ulang
@@ -542,7 +542,7 @@
             qrImg.src = appUrl("/api/events/" + event.id + "/register-qr.png?size=440&t=" + Date.now());
             paintQrIsi();
             if (res.peringatan) pesan(res.peringatan, "warning");
-            toast(res.short_url ? "Tautan pendek disimpan. QR sekarang memakai tautan pendek." : "Tautan pendek dihapus.");
+            toast(res.short_url ? "Tautan disimpan. QR sekarang memakai tautan ini." : "Tautan dihapus.");
           } catch (err) {
             pesan(err.message, "error");
           } finally {

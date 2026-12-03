@@ -219,22 +219,20 @@ router.put("/:id/short-url", async (req, res) => {
   const shortUrl = parsed.href;
   if (shortUrl.length > 255) return tidakValid();
 
+  // Tautan apa pun tetap disimpan (domain sendiri, tautan lain, dsb.);
+  // hasil pemeriksaan hanya menjadi peringatan, bukan penolakan.
   const cek = await cekTujuan(shortUrl, event.public_token);
+  let peringatan = null;
   if (cek.status === "tidak-cocok") {
-    return res.status(400).json({
-      error: "Tautan pendek ini tidak mengarah ke tautan pendaftaran event ini" +
-        (cek.tujuan ? " (tujuannya: " + cek.tujuan + ")" : "") + ". Periksa lagi di bit.ly / s.id.",
-    });
+    peringatan = "Tersimpan, tetapi tautan ini tidak mengarah ke tautan pendaftaran event ini" +
+      (cek.tujuan && cek.tujuan !== shortUrl ? " (tujuannya: " + cek.tujuan + ")" : "") +
+      ". QR tetap memakai tautan ini — pastikan memang itu yang diinginkan.";
+  } else if (cek.status === "tak-terjangkau") {
+    peringatan = "Tersimpan, tetapi tujuannya tidak bisa diperiksa dari server. Pastikan dengan membukanya di HP.";
   }
 
   await run("UPDATE events SET short_url = ? WHERE id = ?", [shortUrl, event.id]);
-  res.json({
-    short_url: shortUrl,
-    // Server tanpa akses internet tidak bisa memeriksa — tetap disimpan.
-    peringatan: cek.status === "tak-terjangkau"
-      ? "Tersimpan, tetapi tujuannya tidak bisa diperiksa dari server. Pastikan dengan membukanya di HP."
-      : null,
-  });
+  res.json({ short_url: shortUrl, peringatan });
 });
 
 /**
