@@ -167,7 +167,7 @@ const BUKAN_NAMA_ORANG =
   /instansi|lembaga|organisasi|perusahaan|usaha|toko|kantor|dinas|unit|sekolah|kampus|universitas|acara|kegiatan/i;
 
 /**
- * Nama peserta bila pertanyaan "Nama lengkap" dihapus dari form — kolom
+ * Nama peserta bila pertanyaan "Nama Lengkap" dihapus dari form — kolom
  * participants.name wajib terisi. Diambil dari pertanyaan teks singkat buatan
  * panitia yang judulnya diawali "Nama"; bila tidak ada, "Tamu <kode>".
  */

@@ -35,10 +35,6 @@
 
     return (
       '<div class="text-center mb-6">' +
-        '<div class="mx-auto grid place-items-center h-14 w-14 rounded-2xl bg-brand-600 text-white ' +
-          'shadow-lg shadow-brand-600/25 mb-4">' +
-          '<i data-lucide="scan-line" class="h-6 w-6"></i>' +
-        "</div>" +
         '<p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-500">' +
           esc((event.form && event.form.title) || DEFAULT_FORM.title) + "</p>" +
         '<h1 class="text-[22px] font-extrabold leading-tight mt-2">' + esc(event.name) + "</h1>" +
@@ -235,7 +231,7 @@
   /* ------------------------------ Form isi ------------------------------ */
   function renderForm(event) {
     const form = event.form || DEFAULT_FORM;
-    const tombol = event.mode === "hadir" ? "Daftar & check-in" : "Daftar sekarang";
+    const tombol = event.mode === "hadir" ? "Daftar & Check-in" : "Daftar sekarang";
 
     root.innerHTML =
       header(event) +
@@ -245,7 +241,7 @@
           : "") +
         '<form id="form" class="space-y-5" novalidate>' +
           (form.name.show
-            ? block("name", "Nama lengkap", true,
+            ? block("name", "Nama Lengkap", true,
                 textInput("name", 'required maxlength="180" autocomplete="name" placeholder="Nama sesuai identitas"'))
             : "") +
           (form.email.show

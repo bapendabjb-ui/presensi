@@ -675,7 +675,7 @@
   const MAX_OPTIONS = 50;
   /** Pertanyaan bawaan: kolom tetap peserta yang bisa dihapus dari / dikembalikan ke form. */
   const FIXED_FIELDS = [
-    { key: "name", label: "Nama lengkap" },
+    { key: "name", label: "Nama Lengkap" },
     { key: "email", label: "Email" },
     { key: "phone", label: "Nomor Telepon" },
     { key: "org", label: "Alamat" },
@@ -845,7 +845,7 @@
       if (!removed.length) return "";
       const notes = [];
       if (!state.name.show) {
-        notes.push("Tanpa <b>Nama lengkap</b>, nama peserta diambil dari pertanyaan Teks singkat yang judulnya " +
+        notes.push("Tanpa <b>Nama Lengkap</b>, nama peserta diambil dari pertanyaan Teks singkat yang judulnya " +
           "diawali “Nama”. Bila tidak ada, peserta tercatat sebagai “Tamu” beserta kodenya.");
       }
       if (!state.email.show && !state.phone.show) {
@@ -1467,7 +1467,7 @@
                 ">" + esc(e.name) + "</option>"
               ).join("") + "</select>"
             ) + "</div>") +
-          field("Nama lengkap", "name", 'required maxlength="180" placeholder="Nama peserta" value="' + esc(participant?.name) + '"') +
+          field("Nama Lengkap", "name", 'required maxlength="180" placeholder="Nama peserta" value="' + esc(participant?.name) + '"') +
           '<div class="grid sm:grid-cols-2 gap-4">' +
             field("Email", "email", 'type="email" maxlength="190" placeholder="Contoh: nama@email.com" value="' + esc(participant?.email) + '"') +
             field("Nomor Telepon", "phone", 'maxlength="40" placeholder="Contoh: 08xxxxxxxxxx" value="' + esc(participant?.phone) + '"') +

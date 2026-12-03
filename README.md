@@ -198,7 +198,7 @@ dikembalikan lewat tombol di bawah **Tambah pertanyaan**:
 
 | Pertanyaan bawaan | Bisa diatur |
 |---|---|
-| Nama lengkap | Selalu wajib selama ditampilkan |
+| Nama Lengkap | Selalu wajib selama ditampilkan |
 | Email | Saklar **Wajib** (bawaan: tidak wajib) |
 | Nomor Telepon | Saklar **Wajib** (bawaan: wajib) |
 | Alamat | Judul bisa diganti (mis. “Asal sekolah”), saklar **Wajib** |
