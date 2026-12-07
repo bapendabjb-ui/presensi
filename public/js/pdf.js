@@ -25,7 +25,7 @@
   const COLUMNS = [
     { key: "no", label: "No", width: 9, align: "center" },
     { key: "nama", label: "Nama", width: 45 },
-    { key: "instansi", label: "Instansi/Jabatan", width: 43 },
+    { key: "instansi", label: "Instansi/Alamat", width: 43 },
     { key: "kelamin", label: "Jenis Kelamin", width: 29, align: "center" },
     { key: "ttd", label: "Tanda Tangan", width: 36 },
   ];

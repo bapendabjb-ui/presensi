@@ -231,7 +231,7 @@ mengikuti filter status (dan pencarian, di menu Peserta). Kolom diisi dari form:
 | Kolom PDF | Sumber |
 |---|---|
 | Nama | Nama peserta |
-| Instansi/Jabatan | Pertanyaan yang judulnya memuat mis. “instansi”, “jabatan”, “unit kerja”, atau “asal” — digabung dengan “ / ”. Bila tidak ada, kolom Alamat |
+| Instansi/Alamat | Pertanyaan yang judulnya memuat mis. “instansi”, “jabatan”, “unit kerja”, atau “asal” — digabung dengan “ / ”. Bila tidak ada, kolom Alamat |
 | Jenis Kelamin | Pertanyaan yang judulnya memuat “kelamin” atau “gender” |
 | Tanda Tangan | Pertanyaan jenis Tanda tangan |
 
