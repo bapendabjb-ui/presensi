@@ -23,11 +23,11 @@
   const ROW_H = 12.4;
   const BLANK_ROWS = 15; // baris kosong bila belum ada peserta
   const COLUMNS = [
-    { key: "no", label: "No", width: 9, align: "center" },
+    { key: "no", label: "No", width: 12, align: "center" },
     { key: "nama", label: "Nama", width: 45 },
     { key: "instansi", label: "Instansi/Alamat", width: 43 },
     { key: "kelamin", label: "Jenis Kelamin", width: 29, align: "center" },
-    { key: "ttd", label: "Tanda Tangan", width: 36 },
+    { key: "ttd", label: "Tanda Tangan", width: 33 },
   ];
 
   /* Kolom diisi dari pertanyaan form yang judulnya cocok. */
@@ -250,7 +250,9 @@
   function drawRow(doc, y, row, pic) {
     const size = 10.5;
     doc.setFont("helvetica", "normal").setFontSize(size);
-    const cells = COLUMNS.map((c) => (row[c.key] ? doc.splitTextToSize(row[c.key], c.width - 4) : []));
+    const cells = COLUMNS.map((c) =>
+      !row[c.key] ? [] : c.key === "no" ? [row[c.key]] : doc.splitTextToSize(row[c.key], c.width - 4),
+    ); // nomor urut tidak pernah dipenggal
     const most = Math.max(...cells.map((l) => l.length));
     const height = Math.max(ROW_H, most * size * PT * 1.2 + 3);
 
