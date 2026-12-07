@@ -102,7 +102,14 @@ database, build, dan PM2:
 cd /www/wwwroot/36.91.46.42 && { [ -d presensi/.git ] || git clone https://github.com/bapendabjb-ui/presensi.git presensi; } && cd presensi && git pull --ff-only && bash deploy/pasang.sh
 ```
 
-Setelah itu, satu blok Nginx perlu ditambahkan. Panduan lengkap, termasuk batasan kamera di
+**Memperbarui** ke versi terbaru setelah ada perubahan yang di-*push* ke GitHub (ambil kode,
+install, build, reload PM2, lalu cek kesehatan):
+
+```bash
+cd /www/wwwroot/36.91.46.42/presensi && bash deploy/perbarui.sh
+```
+
+Setelah pemasangan pertama, satu blok Nginx perlu ditambahkan. Panduan lengkap, termasuk batasan kamera di
 alamat `http://`: **[docs/deploy-server-kantor.md](docs/deploy-server-kantor.md)**.
 
 ### Variabel opsional
