@@ -15,6 +15,7 @@ const ASSETS = [
   ["lucide/dist/umd/lucide.min.js", "lucide.min.js"],
   ["jsqr/dist/jsQR.js", "jsQR.js"],
   ["jspdf/dist/jspdf.umd.min.js", "jspdf.umd.min.js"],
+  ["exceljs/dist/exceljs.min.js", "exceljs.min.js"],
 ];
 
 fs.mkdirSync(OUT, { recursive: true });

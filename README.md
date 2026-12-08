@@ -21,7 +21,7 @@ proses build, jadi aplikasi tetap jalan meski jaringan terbatas.
 | **Form pendaftaran custom** | Susun pertanyaan per event ala Google Form: teks singkat/panjang, pilihan ganda, kotak centang, dropdown, tanggal, dan tanda tangan di layar HP. Jawaban masuk ke laporan, cetak, dan CSV |
 | **Check-in** | Pindai QR lewat kamera, input kode manual, dukungan barcode scanner USB, batalkan salah scan |
 | **Mode Kiosk** | Layar penuh untuk meja registrasi: bingkai pindai, umpan balik besar, nada & getar, statistik langsung |
-| **Laporan** | Rekap per event, rincian per tipe tiket, ekspor CSV, ekspor LPJ (PDF daftar hadir berkop), halaman cetak dengan kolom tanda tangan |
+| **Laporan** | Rekap per event, rincian per tipe tiket, ekspor CSV, ekspor LPJ (daftar hadir berkop, PDF & Excel), halaman cetak dengan kolom tanda tangan |
 | **Badge** | Halaman badge peserta siap cetak ukuran A6 lanskap |
 
 Tambahan: tema terang/gelap, tata letak responsif sampai layar ponsel, dan kode
@@ -222,7 +222,7 @@ berisi satu pertanyaan. Tambahkan hingga 30 pertanyaan sendiri:
 | Pilihan ganda / Dropdown | Pilih satu dari daftar |
 | Kotak centang | Boleh pilih lebih dari satu |
 | Tanggal | Pemilih tanggal bawaan HP |
-| Tanda tangan | Tamu menggambar dengan jari; gambarnya otomatis mengisi kolom tanda tangan di laporan cetak & PDF |
+| Tanda tangan | Tamu menggambar dengan jari; gambarnya otomatis mengisi kolom tanda tangan di laporan cetak, PDF & Excel |
 | Jenis kelamin | Pilihan ganda siap pakai (Laki-laki / Perempuan) |
 
 Tiap pertanyaan bisa dijadikan wajib, diberi keterangan, diurutkan, dan diduplikat. Jawaban
@@ -230,12 +230,16 @@ tampil di menu **Laporan** (di bawah nama tamu), di tombol **Lihat jawaban** pad
 dan menjadi satu kolom per pertanyaan di ekspor CSV. Tamu yang memindai ulang dengan email atau
 nomor telepon yang sama tidak tercatat ganda, dan jawaban pertamanya tidak tertimpa.
 
-### Ekspor LPJ (PDF daftar hadir)
+### Ekspor LPJ (daftar hadir PDF / Excel)
 
-Tombol **Ekspor LPJ** di menu **Peserta** dan **Laporan** mengunduh daftar hadir A4 berkop BPPRD,
-mengikuti filter status (dan pencarian, di menu Peserta). Kolom diisi dari form:
+Tombol **LPJ PDF** dan **LPJ Excel** di menu **Peserta** dan **Laporan** mengunduh daftar hadir A4
+berkop BPPRD, mengikuti filter status (dan pencarian, di menu Peserta). Versi PDF siap cetak;
+versi Excel (.xlsx) berisi kop, tabel, dan gambar tanda tangan yang sama, tetapi bisa disunting —
+di bawah peserta disediakan 10 baris kosong berbingkai untuk tambahan manual, dan baris baru bisa
+disisipkan (tanda tangan ikut bergeser). Saat dicetak dari Excel, judul tabel diulang di tiap
+halaman. Kolom diisi dari form:
 
-| Kolom PDF | Sumber |
+| Kolom | Sumber |
 |---|---|
 | Nama | Nama peserta |
 | Instansi/Alamat | Pertanyaan yang judulnya memuat mis. “instansi”, “jabatan”, “unit kerja”, atau “asal” — digabung dengan “ / ”. Bila tidak ada, kolom Alamat |
@@ -243,7 +247,7 @@ mengikuti filter status (dan pencarian, di menu Peserta). Kolom diisi dari form:
 | Tanda Tangan | Pertanyaan jenis Tanda tangan |
 
 Kolom tanpa jawaban dikosongkan untuk diisi manual; event tanpa peserta menghasilkan formulir
-kosong 15 baris. Teks kop dan ukuran tabel ada di `public/js/pdf.js`.
+kosong 15 baris. Teks kop dan ukuran tabel (PDF & Excel) ada di `public/js/pdf.js`.
 
 ### Tautan pendek (bit.ly / s.id)
 

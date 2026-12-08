@@ -1248,8 +1248,10 @@
             '<i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none"></i>' +
             '<input id="f-q" class="input pl-10" placeholder="Cari nama, kode, alamat…" />' +
           "</div>" +
-          '<button id="p-pdf" class="btn btn-outline"><i data-lucide="file-text" class="h-4 w-4"></i>' +
-            '<span class="hidden sm:inline">Ekspor LPJ</span></button>' +
+          '<button id="p-pdf" class="btn btn-outline" data-format="pdf" title="LPJ daftar hadir (PDF, siap cetak)">' +
+            '<i data-lucide="file-text" class="h-4 w-4"></i><span class="hidden sm:inline">LPJ PDF</span></button>' +
+          '<button id="p-xlsx" class="btn btn-outline" data-format="xlsx" title="LPJ daftar hadir (Excel, bisa ditambah manual)">' +
+            '<i data-lucide="file-spreadsheet" class="h-4 w-4"></i><span class="hidden sm:inline">LPJ Excel</span></button>' +
           '<button id="import" class="btn btn-outline"><i data-lucide="upload" class="h-4 w-4"></i>' +
             '<span class="hidden sm:inline">Impor CSV</span></button>' +
           '<button id="add" class="btn btn-primary"><i data-lucide="user-plus" class="h-4 w-4"></i> Tambah</button>' +
@@ -1322,19 +1324,21 @@
       document.getElementById("add").addEventListener("click", () =>
         openParticipantForm(null, document.getElementById("f-event").value, load)
       );
-      document.getElementById("p-pdf").addEventListener("click", async (e) => {
+      const exportLpj = async (e) => {
         const id = document.getElementById("f-event").value;
         if (!id) return toast("Pilih satu event dulu untuk mengekspor LPJ.", "warning");
         const status = document.getElementById("f-status").value;
         const q = document.getElementById("f-q").value.trim();
-        await downloadPdf(e.currentTarget, id, async () => {
+        await downloadLpj(e.currentTarget, id, async () => {
           if (!q) return { status };
           // Ikuti hasil pencarian. Diambil ulang: tabel di layar bisa belum selesai memuat.
           const params = new URLSearchParams({ event_id: id, status, q, limit: 100000 });
           const { data } = await api.get("/api/participants?" + params);
           return { status, ids: new Set(data.map((p) => String(p.id))) };
         });
-      });
+      };
+      document.getElementById("p-pdf").addEventListener("click", exportLpj);
+      document.getElementById("p-xlsx").addEventListener("click", exportLpj);
       document.getElementById("import").addEventListener("click", () =>
         openImport(document.getElementById("f-event").value, load)
       );
@@ -1977,14 +1981,17 @@
   /* ================================================================
      Halaman: Laporan
      ================================================================ */
-  /** Unduh PDF daftar hadir; tombolnya dikunci selama PDF dibuat. */
-  async function downloadPdf(button, eventId, getOptions) {
+  /** Unduh LPJ daftar hadir (data-format tombol: pdf | xlsx); tombolnya dikunci selama berkas dibuat. */
+  async function downloadLpj(button, eventId, getOptions) {
+    const excel = button.dataset.format === "xlsx";
+    const kind = excel ? "Excel" : "PDF";
     button.disabled = true;
     toast("LPJ sedang dibuat…", "info");
     try {
-      const { gagal } = await PdfDaftarHadir.exportPdf(eventId, await getOptions());
-      if (gagal) toast(fmtNumber(gagal) + " tanda tangan gagal dimuat dan dikosongkan di PDF.", "warning");
-      else toast("LPJ (PDF daftar hadir) diunduh.");
+      const make = excel ? PdfDaftarHadir.exportXlsx : PdfDaftarHadir.exportPdf;
+      const { gagal } = await make(eventId, await getOptions());
+      if (gagal) toast(fmtNumber(gagal) + " tanda tangan gagal dimuat dan dikosongkan di " + kind + ".", "warning");
+      else toast("LPJ (" + kind + " daftar hadir) diunduh.");
     } catch (err) {
       toast(err.message, "error");
     } finally {
@@ -2029,8 +2036,10 @@
               '<option value="belum">Hanya yang belum</option>' +
             "</select>"
           ) +
-          '<button id="r-pdf" class="btn btn-outline">' +
-            '<i data-lucide="file-text" class="h-4 w-4"></i> Ekspor LPJ</button>' +
+          '<button id="r-pdf" class="btn btn-outline" data-format="pdf" title="LPJ daftar hadir (PDF, siap cetak)">' +
+            '<i data-lucide="file-text" class="h-4 w-4"></i> LPJ PDF</button>' +
+          '<button id="r-xlsx" class="btn btn-outline" data-format="xlsx" title="LPJ daftar hadir (Excel, bisa ditambah manual)">' +
+            '<i data-lucide="file-spreadsheet" class="h-4 w-4"></i> LPJ Excel</button>' +
           '<button id="r-export" class="btn btn-outline">' +
             '<i data-lucide="file-down" class="h-4 w-4"></i> Ekspor CSV</button>' +
           '<a id="r-print" href="#" target="_blank" class="btn btn-primary">' +
@@ -2068,11 +2077,13 @@
 
       document.getElementById("r-event").addEventListener("change", load);
       document.getElementById("r-status").addEventListener("change", load);
-      document.getElementById("r-pdf").addEventListener("click", (e) => {
+      const exportLpj = (e) => {
         const id = document.getElementById("r-event").value;
         const status = document.getElementById("r-status").value;
-        downloadPdf(e.currentTarget, id, () => ({ status }));
-      });
+        downloadLpj(e.currentTarget, id, () => ({ status }));
+      };
+      document.getElementById("r-pdf").addEventListener("click", exportLpj);
+      document.getElementById("r-xlsx").addEventListener("click", exportLpj);
       document.getElementById("r-export").addEventListener("click", () => {
         const id = document.getElementById("r-event").value;
         const status = document.getElementById("r-status").value;

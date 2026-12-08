@@ -1,8 +1,9 @@
 /* ============================================================
-   pdf.js — ekspor daftar peserta sebagai PDF "Daftar Hadir" A4
-   berkop BPPRD, mengikuti formulir kertas kantor.
+   pdf.js — ekspor LPJ: daftar peserta sebagai "Daftar Hadir" A4
+   berkop BPPRD, mengikuti formulir kertas kantor. Tersedia dalam
+   PDF (siap cetak) dan Excel .xlsx (bisa disunting / ditambah manual).
 
-   PDF dibuat di browser panitia, bukan di server: gambar tanda tangan
+   Berkas dibuat di browser panitia, bukan di server: gambar tanda tangan
    kiriman tamu dibaca oleh browser, sehingga berkas yang rusak paling
    jauh menghasilkan sel kosong — tidak bisa menjatuhkan aplikasi.
    ============================================================ */
@@ -40,22 +41,24 @@
   const assetUrl = (path) =>
     appUrl(path) + new URL(document.querySelector('script[src*="/js/pdf.js"]').src).search;
 
-  let library = null;
-  /** Dimuat saat pertama dipakai saja (±400 KB). */
-  function loadLibrary() {
-    library ||= new Promise((resolve, reject) => {
+  const libraries = {};
+  /** Muat skrip vendor saat pertama dipakai saja (jsPDF ±400 KB, ExcelJS ±950 KB). */
+  function loadScript(file, pick, what) {
+    libraries[file] ||= new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = assetUrl("/vendor/jspdf.umd.min.js");
-      s.onload = () => (window.jspdf ? resolve(window.jspdf.jsPDF) : s.onerror());
+      s.src = assetUrl("/vendor/" + file);
+      s.onload = () => (pick() ? resolve(pick()) : s.onerror());
       s.onerror = () => {
-        library = null; // boleh dicoba lagi
+        delete libraries[file]; // boleh dicoba lagi
         s.remove();
-        reject(new Error("Pembuat PDF gagal dimuat. Coba lagi."));
+        reject(new Error("Pembuat " + what + " gagal dimuat. Coba lagi."));
       };
       document.head.appendChild(s);
     });
-    return library;
+    return libraries[file];
   }
+  const loadLibrary = () => loadScript("jspdf.umd.min.js", () => window.jspdf?.jsPDF, "PDF");
+  const loadExcel = () => loadScript("exceljs.min.js", () => window.ExcelJS, "Excel");
 
   /* -------------------------------- Gambar -------------------------------- */
   function loadImage(src) {
@@ -145,7 +148,10 @@
       .trim();
   }
 
-  function toRows(form, rows) {
+  /** Untuk Excel: semua aksara boleh, hanya karakter kendali yang dibuang. */
+  const tidy = (value) => String(value ?? "").replace(/[\x00-\x1f\x7f]+/g, " ").replace(/ {2,}/g, " ").trim();
+
+  function toRows(form, rows, clean = plain) {
     const fields = (form?.fields || []).filter((f) => TEXTUAL.has(f.type));
     const kelamin = fields.filter((f) => IS_KELAMIN.test(f.label));
     const instansi = fields.filter((f) => IS_INSTANSI.test(f.label) && !IS_KELAMIN.test(f.label));
@@ -153,12 +159,12 @@
     const orgIsInstansi = !instansi.length || IS_INSTANSI.test(form?.org?.label || "");
 
     return rows.map((r, i) => {
-      const jawaban = (list) => list.map((f) => plain(answerText(f, r.answers?.[f.id]))).filter(Boolean);
+      const jawaban = (list) => list.map((f) => clean(answerText(f, r.answers?.[f.id]))).filter(Boolean);
       return {
         id: r.id,
         no: String(i + 1),
-        nama: plain(r.name),
-        instansi: [...new Set([orgIsInstansi ? plain(r.org) : "", ...jawaban(instansi)].filter(Boolean))].join(" / "),
+        nama: clean(r.name),
+        instansi: [...new Set([orgIsInstansi ? clean(r.org) : "", ...jawaban(instansi)].filter(Boolean))].join(" / "),
         kelamin: jawaban(kelamin)[0] || "",
       };
     });
@@ -285,29 +291,35 @@
 
   /* --------------------------------- Ekspor --------------------------------- */
   /**
-   * Buat & unduh PDF daftar hadir satu event.
+   * Data bersama PDF & Excel: laporan event, baris terpilih, tanda tangan, lambang.
    * @param {{ status?: string, ids?: Set<string> }} options  status: ""|"hadir"|"belum";
    *        ids: batasi ke peserta tertentu (hasil pencarian).
-   * @returns {Promise<{ jumlah: number, gagal: number }>} gagal = tanda tangan yang tak terbaca.
    */
-  async function exportPdf(eventId, { status = "", ids = null } = {}) {
-    const [JsPDF, report, lambangImg] = await Promise.all([
-      loadLibrary(),
+  async function loadReport(eventId, { status = "", ids = null } = {}) {
+    const [report, lambangImg] = await Promise.all([
       api.get("/api/reports/event/" + eventId + (status ? "?status=" + status : "")),
       loadImage(assetUrl("/img/lambang.webp")).catch(() => null),
     ]);
-
     const { event, form } = report;
     const source = ids ? report.rows.filter((r) => ids.has(String(r.id))) : report.rows;
     const sigFields = (form?.fields || []).filter((f) => f.type === "signature");
     const { found, failed } = await loadSignatures(source, sigFields);
-
-    const doc = new JsPDF({ unit: "mm", format: "a4", compress: true });
-    doc.setProperties({ title: "Daftar Hadir - " + plain(event.name) });
-
     const lambang = lambangImg &&
       picture(drawOnWhite(lambangImg, 0, 0, lambangImg.naturalWidth, lambangImg.naturalHeight,
         400, (400 * lambangImg.naturalHeight) / lambangImg.naturalWidth), 0.92);
+    return { event, form, source, found, failed, lambang };
+  }
+
+  /**
+   * Buat & unduh PDF daftar hadir satu event.
+   * @returns {Promise<{ jumlah: number, gagal: number }>} gagal = tanda tangan yang tak terbaca.
+   */
+  async function exportPdf(eventId, options) {
+    const [JsPDF, { event, form, source, found, failed, lambang }] =
+      await Promise.all([loadLibrary(), loadReport(eventId, options)]);
+
+    const doc = new JsPDF({ unit: "mm", format: "a4", compress: true });
+    doc.setProperties({ title: "Daftar Hadir - " + plain(event.name) });
     drawLetterhead(doc, lambang);
 
     let y = drawHead(doc, drawTitle(doc, event));
@@ -319,5 +331,210 @@
     return { jumlah: source.length, gagal: failed };
   }
 
-  window.PdfDaftarHadir = { exportPdf };
+  /* ---------------------------------- Excel ---------------------------------- */
+  /* Lebar kolom dalam satuan karakter Excel (≈ 1,85 mm), setara lebar kolom PDF. */
+  const XL_WIDTH = { no: 6.5, nama: 24, instansi: 23, kelamin: 15.5, ttd: 18 };
+  const XL_FONT = "Arial";
+  const XL_SIZE = 10.5;
+  const XL_HEAD = 12; // baris judul tabel
+  const XL_EXTRA = 10; // baris kosong berbingkai untuk peserta tambahan
+  const EMU = 9525; // 1 px dalam satuan gambar Excel
+  const THIN = { style: "thin" };
+  const BOX = { top: THIN, left: THIN, bottom: THIN, right: THIN };
+
+  const font = (extra) => ({ name: XL_FONT, size: XL_SIZE, ...extra });
+  const colPx = (width) => Math.round(width * 7 + 5);
+  const ptToPx = (pt) => (pt * 96) / 72;
+
+  /** Perkiraan jumlah baris teks terbungkus, supaya tinggi baris Excel pas. */
+  let measurer;
+  function lineCount(text, widthPx, size = XL_SIZE, bold = false) {
+    if (!text) return 1;
+    measurer ||= document.createElement("canvas").getContext("2d");
+    measurer.font = (bold ? "bold " : "") + ptToPx(size) + "px " + XL_FONT;
+    const width = (s) => measurer.measureText(s).width;
+    let lines = 1;
+    let line = "";
+    for (const word of String(text).split(" ")) {
+      const next = line ? line + " " + word : word;
+      if (width(next) <= widthPx) { line = next; continue; }
+      if (line) lines++;
+      lines += Math.max(0, Math.ceil(width(word) / widthPx) - 1); // kata yang lebih panjang dari sel
+      line = word;
+    }
+    return lines;
+  }
+
+  function addPicture(wb, ws, pic, { col, row, left, top, width, height }) {
+    const id = wb.addImage({ base64: pic.data, extension: "jpeg" });
+    ws.addImage(id, {
+      tl: { nativeCol: col, nativeColOff: Math.round(left * EMU), nativeRow: row, nativeRowOff: Math.round(top * EMU) },
+      ext: { width, height },
+      editAs: "oneCell", // ikut bergeser bila baris disisipkan di atasnya
+    });
+  }
+
+  function xlLetterhead(wb, ws, lambang) {
+    const small = font({ size: 8.5 });
+    const lines = [
+      [KOP.pemda, font({ size: 12, bold: true }), 17],
+      [KOP.badan, font({ size: 13, bold: true }), 20],
+      [KOP.alamat, small, 13],
+      [{ richText: [
+        { text: KOP.laman[0], font: small },
+        { text: KOP.laman[1], font: { ...small, underline: true } },
+        { text: KOP.laman[2], font: small },
+      ] }, small, 13],
+    ];
+    lines.forEach(([value, f, height], i) => {
+      ws.mergeCells(i + 1, 2, i + 1, COLUMNS.length);
+      const cell = ws.getCell(i + 1, 2);
+      cell.value = value;
+      cell.font = f;
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+      ws.getRow(i + 1).height = height;
+    });
+    // Garis tebal di bawah kop.
+    ws.getRow(5).height = 6;
+    for (let c = 1; c <= COLUMNS.length; c++) ws.getCell(5, c).border = { top: { style: "thick" } };
+
+    if (lambang) {
+      const kopPx = ptToPx(lines.reduce((sum, l) => sum + l[2], 0));
+      const width = 60;
+      const height = Math.min(kopPx - 4, (width * lambang.height) / lambang.width);
+      addPicture(wb, ws, lambang, {
+        col: 0, row: 0, left: 0, top: (kopPx - height) / 2,
+        width: (height * lambang.width) / lambang.height, height,
+      });
+    }
+  }
+
+  function xlTitle(ws, event) {
+    const full = COLUMNS.reduce((sum, c) => sum + colPx(XL_WIDTH[c.key]), 0);
+    ws.getRow(6).height = 8;
+    ws.mergeCells(7, 1, 7, COLUMNS.length);
+    Object.assign(ws.getCell(7, 1), {
+      value: "DAFTAR HADIR",
+      font: font({ size: 12, bold: true }),
+      alignment: { horizontal: "center", vertical: "middle" },
+    });
+    ws.getRow(7).height = 20;
+    ws.getRow(8).height = 8;
+
+    // Tanggal sengaja dikosongkan: diisi manual.
+    [["Kegiatan : ", tidy(event.name)], ["Tanggal   : ", ""]].forEach(([label, value], i) => {
+      const r = 9 + i;
+      ws.mergeCells(r, 1, r, COLUMNS.length);
+      Object.assign(ws.getCell(r, 1), {
+        value: { richText: [
+          { text: label, font: font({ size: 12, bold: true }) },
+          { text: value || " ", font: font({ size: 12 }) },
+        ] },
+        alignment: { vertical: "top", wrapText: true },
+      });
+      ws.getRow(r).height = Math.max(20, lineCount(label + value, full - 10, 12) * 15 + 5);
+    });
+    ws.getRow(11).height = 8;
+  }
+
+  function xlHead(ws) {
+    const row = ws.getRow(XL_HEAD);
+    row.height = 27;
+    COLUMNS.forEach((c, i) => {
+      Object.assign(row.getCell(i + 1), {
+        value: c.label,
+        font: font({ bold: true }),
+        alignment: { horizontal: "center", vertical: "middle", wrapText: true },
+        border: BOX,
+      });
+    });
+  }
+
+  function xlRow(wb, ws, r, row, pic) {
+    const lines = Math.max(...COLUMNS.map((c) =>
+      c.key === "ttd" || c.key === "no" ? 1 : lineCount(row[c.key], colPx(XL_WIDTH[c.key]) - 14)));
+    const height = Math.max(35, lines * XL_SIZE * 1.25 + 8); // ≥ 12,4 mm seperti PDF
+    const line = ws.getRow(r);
+    line.height = height;
+
+    COLUMNS.forEach((c, i) => {
+      const cell = line.getCell(i + 1);
+      const value = row[c.key];
+      cell.value = c.key === "no" ? (value ? Number(value) : null) : c.key === "ttd" ? null : value || null;
+      cell.font = font();
+      cell.border = BOX;
+      cell.alignment = c.align === "center"
+        ? { horizontal: "center", vertical: "middle", wrapText: true }
+        : { horizontal: "left", vertical: "middle", wrapText: true, indent: 1 };
+    });
+
+    if (pic) {
+      const ttd = COLUMNS.findIndex((c) => c.key === "ttd");
+      const boxW = colPx(XL_WIDTH.ttd) - 8;
+      const boxH = ptToPx(height) - 6;
+      const k = Math.min(boxW / pic.width, boxH / pic.height);
+      const width = pic.width * k;
+      const h = pic.height * k;
+      addPicture(wb, ws, pic, {
+        col: ttd, row: r - 1,
+        left: (colPx(XL_WIDTH.ttd) - width) / 2, top: (ptToPx(height) - h) / 2,
+        width, height: h,
+      });
+    }
+  }
+
+  function saveBlob(blob, filename) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+
+  /**
+   * Buat & unduh daftar hadir sebagai Excel (.xlsx) — tata letak sama dengan PDF,
+   * tetapi isinya bisa disunting, dan ada baris kosong berbingkai untuk tambahan manual.
+   * @returns {Promise<{ jumlah: number, gagal: number }>}
+   */
+  async function exportXlsx(eventId, options) {
+    const [ExcelJS, { event, form, source, found, failed, lambang }] =
+      await Promise.all([loadExcel(), loadReport(eventId, options)]);
+
+    const wb = new ExcelJS.Workbook();
+    wb.title = "Daftar Hadir - " + tidy(event.name);
+    const ws = wb.addWorksheet("Daftar Hadir", {
+      views: [{ showGridLines: false }],
+      pageSetup: {
+        paperSize: 9, // A4
+        orientation: "portrait",
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        margins: { left: 1.1, right: 0.79, top: 0.5, bottom: 0.6, header: 0.3, footer: 0.3 },
+        printTitlesRow: XL_HEAD + ":" + XL_HEAD, // judul tabel diulang di tiap halaman
+      },
+      headerFooter: { oddFooter: '&R&"' + XL_FONT + '"&9Halaman &P dari &N' },
+    });
+    ws.columns = COLUMNS.map((c) => ({ width: XL_WIDTH[c.key] }));
+
+    xlLetterhead(wb, ws, lambang);
+    xlTitle(ws, event);
+    xlHead(ws);
+
+    const rows = source.length
+      ? [...toRows(form, source, tidy), ...Array(XL_EXTRA).fill({})]
+      : Array(BLANK_ROWS).fill({});
+    rows.forEach((row, i) => xlRow(wb, ws, XL_HEAD + 1 + i, row, found.get(row.id)));
+
+    const buffer = await wb.xlsx.writeBuffer();
+    saveBlob(
+      new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      "daftar-hadir-" + event.slug + ".xlsx",
+    );
+    return { jumlah: source.length, gagal: failed };
+  }
+
+  window.PdfDaftarHadir = { exportPdf, exportXlsx };
 })();
