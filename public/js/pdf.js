@@ -7,7 +7,7 @@
    jauh menghasilkan sel kosong — tidak bisa menjatuhkan aplikasi.
    ============================================================ */
 (function () {
-  const { appUrl, api, answerText, signatureUrl, fmtDateFull } = window.UI;
+  const { appUrl, api, answerText, signatureUrl } = window.UI;
 
   const KOP = {
     pemda: "PEMERINTAH KOTA BANJARBARU",
@@ -164,13 +164,6 @@
     });
   }
 
-  function dateText(event) {
-    if (!event.starts_at) return "";
-    const mulai = fmtDateFull(event.starts_at);
-    const selesai = event.ends_at ? fmtDateFull(event.ends_at) : mulai;
-    return selesai === mulai ? mulai : mulai + " s.d. " + selesai;
-  }
-
   /* ------------------------------- Menggambar ------------------------------- */
   const PT = 25.4 / 72; // 1 pt dalam mm
 
@@ -203,7 +196,7 @@
     doc.text("DAFTAR HADIR", (LEFT + RIGHT) / 2, 42, { align: "center" });
 
     let y = 52.2;
-    for (const [label, value] of [["Kegiatan", plain(event.name)], ["Tanggal", dateText(event)]]) {
+    for (const [label, value] of [["Kegiatan", plain(event.name)], ["Tanggal", ""]]) { // Tanggal sengaja dikosongkan: diisi manual
       doc.setFont("helvetica", "bold");
       doc.text(label, LEFT, y);
       doc.text(":", LEFT + 25.5, y);
